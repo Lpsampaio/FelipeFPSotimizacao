@@ -164,7 +164,7 @@ async function loadInstalledGames() {
   el.innerHTML = gs.length ? gs.map(({ g, sourceIndex }) =>
     '<div class="item-row">' +
       '<div class="item-info"><h4>' + window.FelipeApp.escapeBackupText(g.name) + '</h4><p>' + window.FelipeApp.escapeBackupText(g.store) + (g.executable ? ' • ' + window.FelipeApp.escapeBackupText(g.executable) : '') + '</p></div>' +
-      '<button class="btn-neon" data-action="launchInstalledGameByIndex" data-arg0=" + sourceIndex + ">Executar</button>' +
+      '<button class="btn-neon" data-action="launchInstalledGameByIndex" data-arg0="' + sourceIndex + '">Executar</button>' +
     '</div>'
   ).join('') : '<div class="item-row"><div class="item-info"><h4>Nenhum jogo detectado</h4><p>Verifique as lojas suportadas (Steam, Epic, GOG, Riot, Ubisoft) ou use o Live Boost para jogos em execução.</p></div></div>';
 }

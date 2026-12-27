@@ -147,8 +147,6 @@ function toggleDnsNetworkDetails() {
 async function refreshNetworkInfo() {
   const adapterEl = document.getElementById('networkAdapterName');
   const dnsEl = document.getElementById('currentDnsDisplay');
-  const localIpEl = document.getElementById('dnsLocalIp');
-  const gatewayEl = document.getElementById('networkGateway');
   let info;
   try {
     info = await ipc.invoke('get-network-info');

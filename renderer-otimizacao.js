@@ -168,7 +168,7 @@ function openTweakReview(tw, state) {
   );
 }
 
-function cancelTweakReview(id) {
+function cancelTweakReview(_id) {
   window.FelipeApp.closeModal();
   rerenderActiveTweaksSub();
 }

@@ -248,5 +248,6 @@ const checks = {
 };
 
 console.log(JSON.stringify(checks, null, 2));
+console.log('Total de padroes sensitive encontrados (informativo): ' + findings);
 const failed = !Object.values(checks).every(Boolean);
 process.exit(failed ? 1 : 0);

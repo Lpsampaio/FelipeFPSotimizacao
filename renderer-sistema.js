@@ -12,7 +12,7 @@ async function renderSystemSub(box, sub) {
     html += '<button class="btn-neon" data-action="addUltimatePlan">+ Adicionar plano</button></div></div><div style="margin-top:14px;">';
     html += window._powerPlansCache.map((p, idx) =>
       '<div class="item-row"><div class="item-info"><h4>' + window.FelipeApp.escapeBackupText(p.name) + '</h4><p>GUID: ' + window.FelipeApp.escapeBackupText(p.guid) + '</p></div>' +
-      '<button class="' + (p.active ? 'btn-neon' : 'btn-glass') + '" data-action="activatePowerPlanByIndex" data-arg0=" + idx + ">' + (p.active ? 'Em uso' : 'Usar plano') + '</button></div>'
+      '<button class="' + (p.active ? 'btn-neon' : 'btn-glass') + '" data-action="activatePowerPlanByIndex" data-arg0="' + idx + '">' + (p.active ? 'Em uso' : 'Usar plano') + '</button></div>'
     ).join('');
     html += '</div>';
     box.innerHTML = html;
@@ -76,7 +76,7 @@ function renderInstalledApps(box = document.getElementById('optSubContainer')) {
     '<button class="pill ' + (filter === 'desktop' ? 'active' : '') + '" data-action="setInstalledAppsFilter" data-arg0="desktop">DESKTOP</button>' +
     '<button class="pill ' + (filter === 'store' ? 'active' : '') + '" data-action="setInstalledAppsFilter" data-arg0="store">MICROSOFT STORE</button>' +
     '</div>' +
-    (filtered.length ? filtered.map((app, index) => {
+    (filtered.length ? filtered.map((app) => {
       const sourceIndex = apps.indexOf(app);
       const name = window.FelipeApp.escapeBackupText(app.Name || 'Nome indisponível');
       const publisher = window.FelipeApp.escapeBackupText(app.Publisher || 'Fornecedor indisponível');
@@ -87,7 +87,7 @@ function renderInstalledApps(box = document.getElementById('optSubContainer')) {
         '<div class="item-info" style="flex:1;"><h4>' + name + '</h4>' +
         '<p>' + kindLabel + ' • ' + publisher + ' • ' + version + '</p></div>' +
         '<button class="btn-glass" ' + (removeEnabled ? '' : 'disabled ') +
-        'data-action="openInstalledAppRemovalReview" data-arg0=" + sourceIndex + ">Remover</button></div>';
+        'data-action="openInstalledAppRemovalReview" data-arg0="' + sourceIndex + '">Remover</button></div>';
     }).join('') : '<div class="item-row"><div class="item-info"><h4>Nenhum aplicativo encontrado</h4><p>Tente outra busca ou categoria.</p></div></div>');
 
   box.innerHTML = html;
@@ -346,11 +346,11 @@ function renderStartupFiltered(box, tab = 'todos', search = '') {
       '<div class="startup-status">' + status + (app.Location ? ' • ' + escapeScheduledTaskHtml(app.Location) : '') + '</div>' +
       '<button class="details-toggle" data-action="togglePanelById" data-arg0="st-opt-' + index + '">Mais opções ▾</button>' +
       '<div class="details-box" id="st-opt-' + index + '">' +
-        '<button class="btn-glass" style="padding:4px 8px;font-size:11px;margin-right:6px;" data-action="copyStartupValue" data-arg0=" + index + " data-arg1="Name">Copiar nome</button>' +
-        '<button class="btn-glass" style="padding:4px 8px;font-size:11px;margin-right:6px;" data-action="copyStartupValue" data-arg0=" + index + " data-arg1="Command">Copiar comando</button>' +
+        '<button class="btn-glass" style="padding:4px 8px;font-size:11px;margin-right:6px;" data-action="copyStartupValue" data-arg0="' + index + '" data-arg1="Name">Copiar nome</button>' +
+        '<button class="btn-glass" style="padding:4px 8px;font-size:11px;margin-right:6px;" data-action="copyStartupValue" data-arg0="' + index + '" data-arg1="Command">Copiar comando</button>' +
       '</div></div>' +
       (app.CanToggle
-        ? '<label class="switch" title="Alterar estado de inicialização"><input type="checkbox" ' + (app.Enabled ? 'checked' : '') + ' data-action="toggleStartupApp" data-action-event="change" data-arg0=" + index + " data-arg1="__this_checked__"><span class="slider"></span></label>'
+        ? '<label class="switch" title="Alterar estado de inicialização"><input type="checkbox" ' + (app.Enabled ? 'checked' : '') + ' data-action="toggleStartupApp" data-action-event="change" data-arg0="' + index + '" data-arg1="__this_checked__"><span class="slider"></span></label>'
         : '<span class="startup-status" title="O Windows não expõe um controle seguro para este item">Somente leitura</span>') +
     '</div>';
   }).join('');
@@ -400,12 +400,12 @@ function renderServicesFiltered(box, filter = 'todos', search = '') {
     return '<div class="item-row">' +
       '<div class="item-info"><h4>' + window.FelipeApp.escapeBackupText(s.DisplayName) + '</h4><p>' + window.FelipeApp.escapeBackupText(s.Name) + ' • <strong style="color:' + stColor + '">' + stText + '</strong></p></div>' +
       '<div style="display:flex;gap:6px;">' +
-        '<select class="select-dark" data-action="openServiceStartTypeReviewByIndex" data-action-event="change" data-arg0=" + sourceIndex + " data-arg1="__this_value__">' +
+        '<select class="select-dark" data-action="openServiceStartTypeReviewByIndex" data-action-event="change" data-arg0="' + sourceIndex + '" data-arg1="__this_value__">' +
           '<option value="auto"' + (s.StartType === 'Automatic' ? ' selected' : '') + '>Automático</option>' +
           '<option value="demand"' + (s.StartType === 'Manual' ? ' selected' : '') + '>Manual</option>' +
           '<option value="disabled"' + (s.StartType === 'Disabled' ? ' selected' : '') + '>Desativado</option>' +
         '</select>' +
-        '<button class="btn-glass" data-action="openServiceStateReviewByIndex" data-arg0=" + sourceIndex + ">' + actBtn + '</button>' +
+        '<button class="btn-glass" data-action="openServiceStateReviewByIndex" data-arg0="' + sourceIndex + '">' + actBtn + '</button>' +
       '</div></div>';
   }).join('');
 

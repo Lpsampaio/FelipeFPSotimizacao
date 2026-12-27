@@ -90,6 +90,22 @@ const checks = [];
 function record(name, pass, detail) {
   checks.push({ name, pass: Boolean(pass), detail });
   console.log((pass ? '[OK]    ' : '[FALHA] ') + name + (detail ? ' — ' + detail : ''));
+  if (!pass) console.log('::error::Smoke test: ' + name + (detail ? ' — ' + detail : ''));
+}
+
+async function waitForAppReady(client, timeoutMs = 60000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const ready = await client.evaluate(
+        'Boolean(window.FelipeApp && typeof window.FelipeApp.goPage === "function" && document.readyState === "complete")',
+        10000
+      );
+      if (ready) return;
+    } catch {}
+    await sleep(1500);
+  }
+  throw new Error('Renderer nao ficou pronto (window.FelipeApp ausente) em ' + timeoutMs + 'ms');
 }
 
 async function main() {
@@ -103,6 +119,7 @@ async function main() {
 
   try {
     await client.send('Runtime.enable');
+    await waitForAppReady(client);
 
     const basic = await client.evaluate(
       '({ title: document.title,' +

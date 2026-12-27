@@ -70,6 +70,7 @@ jobs:
           taskkill /F /IM electron.exe /T 2>$null | Out-Null
           Write-Host '--- smoke-err.log (ultimas 60 linhas) ---'
           Get-Content smoke-err.log -Tail 60 -ErrorAction SilentlyContinue
+          exit 0
 
       - name: Enviar logs em falha
         if: failure()

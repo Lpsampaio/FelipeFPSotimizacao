@@ -159,6 +159,8 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error('[FALHA] Erro geral do smoke test:', error && error.message ? error.message : error);
+  const detail = error && error.stack ? error.stack.split('\n').slice(0, 3).join(' | ') : String(error);
+  console.error('[FALHA] Erro geral do smoke test:', detail);
+  console.log('::error::Smoke erro geral: ' + detail);
   process.exit(1);
 });

@@ -1,0 +1,44 @@
+{
+  "name": "felipe-fps",
+  "version": "1.0.0",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable",
+    "check": "node --check app.js && node --check main.js && node --check state-manager.js && node --check icons.js && node --check benchmark-utils.js && node --check test-safety-audit.js && node --check tela-inicio.js && node --check tela-otimizacao.js && node --check tela-sistema.js && node --check tela-jogos-rede.js && node --check tela-analise-correcoes.js",
+    "check:json": "node -e \"JSON.parse(require('fs').readFileSync('package.json','utf8')); console.log('package.json válido')\"",
+    "test:safety": "node test-safety-audit.js",
+    "test": "npm run check && npm run check:json && npm run test:safety",
+    "package:portable": "electron-builder --win portable",
+    "validate:package": "node -e \"const fs=require('fs');const p=require('./package.json');const exe='dist/'+p.build.productName+' '+p.version+'.exe';if(!fs.existsSync(exe))throw new Error('Artefato não encontrado: '+exe);console.log('Artefato portátil:',exe,require('path').resolve(exe),Math.round(fs.statSync(exe).size/1024/1024)+' MB')\""
+  },
+  "build": {
+    "appId": "com.felipefps.optimizer",
+    "productName": "FelipeFPS",
+    "files": [
+      "app.js",
+      "benchmark-utils.js",
+      "icon.ico",
+      "icons.js",
+      "index.html",
+      "main.js",
+      "state-manager.js",
+      "style.css",
+      "tela-*.js"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "icon.ico",
+      "requestedExecutionLevel": "highestAvailable"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}
+
+
+
+
+

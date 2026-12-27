@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self';" />
+  <title>FelipeFPS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="neon-orb-bg"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon"><span class="brand-icon-svg" data-icon="bolt"></span></div>
+        <div>Felipe<span>FPS</span></div>
+      </div>
+
+      <nav class="nav-tabs" id="topNav">
+        <button class="nav-btn active" data-page="inicio"><span class="nav-icon" data-icon="home"></span>Início</button>
+        <button class="nav-btn" data-page="otimizacao"><span class="nav-icon" data-icon="rocket"></span>Otimização</button>
+        <button class="nav-btn" data-page="memoria"><span class="nav-icon" data-icon="memory"></span>Memória</button>
+        <button class="nav-btn" data-page="rede"><span class="nav-icon" data-icon="network"></span>Rede</button>
+        <button class="nav-btn" data-page="jogos"><span class="nav-icon" data-icon="gamepad"></span>Jogos</button>
+        <button class="nav-btn" data-page="analise"><span class="nav-icon" data-icon="chart"></span>Análise</button>
+        <button class="nav-btn" data-page="correcoes"><span class="nav-icon" data-icon="tools"></span>Correções</button>
+      </nav>
+
+      <div class="win-controls">
+        <button class="win-btn settings-btn" id="btnSettings" title="Configurações" onclick="goPage('config')"><span data-icon="settings"></span></button>
+        <button class="win-btn" id="btnMin">—</button>
+        <button class="win-btn" id="btnMax">▢</button>
+        <button class="win-btn close" id="btnClose">✕</button>
+      </div>
+    </header>
+
+    <div class="shell-body">
+      <aside class="left-rail" id="leftNav">
+        <button class="nav-btn active" data-page="inicio"><span class="nav-icon" data-icon="home"></span>Início</button>
+        <button class="nav-btn" data-page="otimizacao"><span class="nav-icon" data-icon="rocket"></span>Otimização</button>
+        <button class="nav-btn" data-page="memoria"><span class="nav-icon" data-icon="memory"></span>Memória</button>
+        <button class="nav-btn" data-page="rede"><span class="nav-icon" data-icon="network"></span>Rede</button>
+        <button class="nav-btn" data-page="jogos"><span class="nav-icon" data-icon="gamepad"></span>Jogos</button>
+        <button class="nav-btn" data-page="analise"><span class="nav-icon" data-icon="chart"></span>Análise</button>
+        <button class="nav-btn" data-page="correcoes"><span class="nav-icon" data-icon="tools"></span>Correções</button>
+        <button class="nav-btn" data-page="config"><span class="nav-icon" data-icon="settings"></span>Configurações</button>
+      </aside>
+
+      <main class="main-area" id="appRoot"></main>
+    </div>
+
+    <div class="statusbar">
+      <span id="statusOs">Detectando sistema...</span>
+      <span style="color:var(--gamer-glow);font-weight:600;">FelipeFPS • Monitoramento ativo</span>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="toolModal">
+    <div class="modal-box" id="toolModalContent"></div>
+  </div>
+
+  <div class="toast" id="toastBox"></div>
+
+  <script src="icons.js"></script>
+  <script src="tela-inicio.js"></script>
+  <script src="tela-otimizacao.js"></script>
+  <script src="tela-sistema.js"></script>
+  <script src="tela-jogos-rede.js"></script>
+  <script src="tela-analise-correcoes.js"></script>
+  <script src="state-manager.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

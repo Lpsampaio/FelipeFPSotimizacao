@@ -112,8 +112,9 @@ async function main() {
   const page = await waitForPage();
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
-    socket.addEventListener('open', resolve, { once: true });
-    socket.addEventListener('error', reject, { once: true });
+    const timer = setTimeout(() => reject(new Error('Timeout ao conectar no WebSocket do CDP (15s)')), 15000);
+    socket.addEventListener('open', () => { clearTimeout(timer); resolve(); }, { once: true });
+    socket.addEventListener('error', error => { clearTimeout(timer); reject(error); }, { once: true });
   });
   const client = new CdpClient(socket);
 
@@ -148,6 +149,20 @@ async function main() {
       "(() => { try { window.FelipeApp.goPage('analise'); window.FelipeApp.goPage('inicio'); return { ok: true }; } catch (e) { return { ok: false, error: String((e && e.message) || e) }; } })()"
     );
     record('navegacao goPage(analise -> inicio)', navigation.ok, navigation.error || 'sem erro');
+
+    const startupHtml = await client.evaluate(
+      "(() => { window._startupCache = [{ Name: 'SmokeApp', Command: 'C:\\\\smoke.exe', Enabled: true, CanToggle: true, Location: '' }];" +
+      " const box = document.getElementById('optSubContainer'); window.FelipeApp.renderStartupFiltered(box, 'todos', '');" +
+      " const html = box.innerHTML; return { numeric: html.includes('data-arg0=\"0\"'), broken: html.includes('+ index +') }; })()"
+    );
+    record('startup: data-arg0 numerico (regressao de concatenacao)', startupHtml.numeric && !startupHtml.broken, JSON.stringify(startupHtml));
+
+    const servicesHtml = await client.evaluate(
+      "(() => { window._servicesCache = [{ Name: 'smokeSvc', DisplayName: 'Servico Smoke', Status: 'Running', StartType: 'Automatic' }];" +
+      " const box = document.getElementById('optSubContainer'); window.FelipeApp.renderServicesFiltered(box, 'todos', '');" +
+      " const html = box.innerHTML; return { numeric: html.includes('data-arg0=\"0\"'), broken: html.includes('+ sourceIndex +') }; })()"
+    );
+    record('servicos: data-arg0 numerico (regressao de concatenacao)', servicesHtml.numeric && !servicesHtml.broken, JSON.stringify(servicesHtml));
   } finally {
     client.close();
   }

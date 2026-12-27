@@ -141,7 +141,7 @@ module.exports = [
     ignores: ['node_modules/**', 'dist/**']
   },
   {
-    files: ['main.js', 'preload.js', 'benchmark-utils.js', 'test-safety-audit.js', 'eslint.config.js'],
+    files: ['main.js', 'preload.js', 'benchmark-utils.js', 'test-safety-audit.js', 'eslint.config.js', 'ipc-*.js', 'sensores.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'commonjs',

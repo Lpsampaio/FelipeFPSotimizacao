@@ -2,7 +2,7 @@ const fs = require('fs');
 const vm = require('vm');
 const { average, scoreFromDuration, variationPercent, benchmarkPhaseProgress } = require('./benchmark-utils');
 
-const files = ['app.js', 'main.js', 'benchmark-utils.js', 'icons.js', 'tela-analise-correcoes.js', 'tela-jogos-rede.js', 'tela-otimizacao.js', 'correcoes-db.js', 'tweaks-db.js'];
+const files = ['app.js', 'main.js', 'benchmark-utils.js', 'icons.js', 'tela-analise-correcoes.js', 'tela-jogos-rede.js', 'tela-otimizacao.js', 'correcoes-db.js', 'tweaks-db.js', 'ipc-context.js', 'ipc-benchmark.js', 'ipc-estado.js', 'ipc-comandos.js', 'ipc-hardware.js', 'ipc-jogos.js', 'ipc-limpeza.js', 'ipc-energia.js', 'ipc-rede.js', 'sensores.js'];
 const uiFiles = [
   'app.js', 'icons.js', 'index.html', 'tela-inicio.js', 'tela-otimizacao.js',
   'tela-sistema.js', 'tela-jogos-rede.js', 'tela-analise-correcoes.js', 'correcoes-db.js', 'tweaks-db.js'
@@ -29,7 +29,12 @@ for (const file of files) {
 }
 
 const app = fs.readFileSync('app.js', 'utf8');
-const main = fs.readFileSync('main.js', 'utf8');
+const mainCore = fs.readFileSync('main.js', 'utf8');
+const main = [
+  mainCore,
+  ...['ipc-context.js', 'ipc-benchmark.js', 'ipc-estado.js', 'ipc-comandos.js', 'ipc-hardware.js', 'ipc-jogos.js', 'ipc-limpeza.js', 'ipc-energia.js', 'ipc-rede.js', 'sensores.js']
+    .map(file => fs.readFileSync(file, 'utf8'))
+].join('\n');
 const index = fs.readFileSync('index.html', 'utf8');
 const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const iconContext = vm.createContext({ window: { document: { querySelectorAll: () => [] } } });
@@ -219,7 +224,11 @@ const checks = {
     packageJson.build.files.includes('tweaks-db.js') &&
     packageJson.build.files.includes('correcoes-db.js') &&
     !fs.readFileSync('tela-otimizacao.js', 'utf8').includes('window.TweaksDB') &&
-    !fs.readFileSync('tela-analise-correcoes.js', 'utf8').includes('window.CorrecoesDB')
+    !fs.readFileSync('tela-analise-correcoes.js', 'utf8').includes('window.CorrecoesDB'),
+  mainProcessSplit: (() => {
+    const handlers = [...main.matchAll(/ipcMain\.handle\('([^']+)'/g)].map(entry => entry[1]);
+    return handlers.length === 54 && new Set(handlers).size === 54 && !mainCore.includes('ipcMain.handle(');
+  })()
 };
 
 console.log(JSON.stringify(checks, null, 2));

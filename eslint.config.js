@@ -104,7 +104,7 @@ function collectDelegatedActions() {
   const fs = require('fs');
   const path = require('path');
   const names = new Set();
-  const files = ['app.js', ...fs.readdirSync(__dirname).filter(file => /^tela-.*\.js$/.test(file))];
+  const files = ['app.js', ...fs.readdirSync(__dirname).filter(file => /^(tela-|renderer-).*\.js$/.test(file))];
   for (const file of files) {
     const text = fs.readFileSync(path.join(__dirname, file), 'utf8');
     for (const match of text.matchAll(/data-action="([\w$]+(?:\.[\w$]+)*)"/g)) {
@@ -150,7 +150,7 @@ module.exports = [
     rules: correctnessRules
   },
   {
-    files: ['app.js', 'icons.js', 'state-manager.js', 'tela-*.js'],
+    files: ['app.js', 'icons.js', 'state-manager.js', 'tela-*.js', 'renderer-*.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'script',
@@ -173,15 +173,5 @@ module.exports = [
       globals: { window: 'readonly', module: 'readonly', exports: 'readonly' }
     },
     rules: correctnessRules
-  },
-  {
-    // state-manager.js chama helpers declarados no app.js (mesmo mundo global)
-    files: ['state-manager.js'],
-    languageOptions: {
-      globals: {
-        setGlassOpacity: 'readonly',
-        setNavPosition: 'readonly'
-      }
-    }
   }
 ];

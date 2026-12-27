@@ -11,8 +11,8 @@ window.AppStateManager = {
   applyPreferences() {
     if (!this.state) return;
     const preferences = this.state.preferences || {};
-    if (preferences.glassOpacity) setGlassOpacity(preferences.glassOpacity);
-    if (preferences.navPosition) setNavPosition(preferences.navPosition);
+    if (preferences.glassOpacity) window.FelipeApp.setGlassOpacity(preferences.glassOpacity);
+    if (preferences.navPosition) window.FelipeApp.setNavPosition(preferences.navPosition);
     document.body.classList.toggle('compact-mode', Boolean(preferences.compactMode));
   },
 

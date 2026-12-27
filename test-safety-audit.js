@@ -2,10 +2,11 @@ const fs = require('fs');
 const vm = require('vm');
 const { average, scoreFromDuration, variationPercent, benchmarkPhaseProgress } = require('./benchmark-utils');
 
-const files = ['app.js', 'main.js', 'benchmark-utils.js', 'icons.js', 'tela-analise-correcoes.js', 'tela-jogos-rede.js', 'tela-otimizacao.js', 'correcoes-db.js', 'tweaks-db.js', 'ipc-context.js', 'ipc-benchmark.js', 'ipc-estado.js', 'ipc-comandos.js', 'ipc-hardware.js', 'ipc-jogos.js', 'ipc-limpeza.js', 'ipc-energia.js', 'ipc-rede.js', 'sensores.js'];
+const files = ['app.js', 'main.js', 'benchmark-utils.js', 'icons.js', 'tela-analise-correcoes.js', 'tela-jogos-rede.js', 'tela-otimizacao.js', 'correcoes-db.js', 'tweaks-db.js', 'ipc-context.js', 'ipc-benchmark.js', 'ipc-estado.js', 'ipc-comandos.js', 'ipc-hardware.js', 'ipc-jogos.js', 'ipc-limpeza.js', 'ipc-energia.js', 'ipc-rede.js', 'sensores.js', 'renderer-core.js', 'renderer-monitor.js', 'renderer-otimizacao.js', 'renderer-sistema.js', 'renderer-rede.js', 'renderer-jogos.js', 'renderer-analise.js', 'renderer-correcoes.js'];
 const uiFiles = [
   'app.js', 'icons.js', 'index.html', 'tela-inicio.js', 'tela-otimizacao.js',
-  'tela-sistema.js', 'tela-jogos-rede.js', 'tela-analise-correcoes.js', 'correcoes-db.js', 'tweaks-db.js'
+  'tela-sistema.js', 'tela-jogos-rede.js', 'tela-analise-correcoes.js', 'correcoes-db.js', 'tweaks-db.js',
+  'renderer-core.js', 'renderer-monitor.js', 'renderer-otimizacao.js', 'renderer-sistema.js', 'renderer-rede.js', 'renderer-jogos.js', 'renderer-analise.js', 'renderer-correcoes.js'
 ];
 const sensitivePatterns = [
   /net stop\s+\w+/i,
@@ -28,7 +29,11 @@ for (const file of files) {
   }
 }
 
-const app = fs.readFileSync('app.js', 'utf8');
+const app = [
+  fs.readFileSync('app.js', 'utf8'),
+  ...['renderer-core.js', 'renderer-monitor.js', 'renderer-otimizacao.js', 'renderer-sistema.js', 'renderer-rede.js', 'renderer-jogos.js', 'renderer-analise.js', 'renderer-correcoes.js']
+    .map(file => fs.readFileSync(file, 'utf8'))
+].join('\n');
 const mainCore = fs.readFileSync('main.js', 'utf8');
 const main = [
   mainCore,
@@ -228,6 +233,17 @@ const checks = {
   mainProcessSplit: (() => {
     const handlers = [...main.matchAll(/ipcMain\.handle\('([^']+)'/g)].map(entry => entry[1]);
     return handlers.length === 54 && new Set(handlers).size === 54 && !mainCore.includes('ipcMain.handle(');
+  })(),
+  rendererSplit: (() => {
+    const exported = new Set([...app.matchAll(/window\.FelipeApp\.(\w+) = \1;/g)].map(entry => entry[1]));
+    const bootstrap = fs.readFileSync('app.js', 'utf8');
+    const actions = new Set();
+    for (const file of uiFiles) {
+      for (const entry of fs.readFileSync(file, 'utf8').matchAll(/data-action="([^"]+)"/g)) actions.add(entry[1]);
+    }
+    return exported.size >= 150 && bootstrap.split('\n').length <= 15 && !bootstrap.includes('ipc.invoke') &&
+      packageJson.build.files.includes('renderer-*.js') &&
+      [...actions].every(action => action.includes('.') || exported.has(action));
   })()
 };
 

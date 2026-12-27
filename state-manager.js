@@ -1,9 +1,9 @@
 window.AppStateManager = {
   state: null,
 
-  async initialize(ipcRenderer) {
-    this.ipc = ipcRenderer;
-    this.state = await ipcRenderer.invoke('get-app-state');
+  async initialize(ipc) {
+    this.ipc = ipc;
+    this.state = await ipc.invoke('get-app-state');
     this.applyPreferences();
     return this.state;
   },

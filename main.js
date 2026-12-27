@@ -22,8 +22,10 @@ function createWindow() {
     backgroundColor: '#00000000',
     backgroundMaterial: 'acrylic',
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false
+      preload: path.join(__dirname, 'preload.js'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false
     }
   });
 

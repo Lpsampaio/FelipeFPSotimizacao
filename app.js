@@ -1,7 +1,11 @@
-const { ipcRenderer } = require('electron');
+const ipc = window.felipeApi;
+if (!ipc) {
+  throw new Error('Ponte IPC indisponível: abra o FelipeFPS pelo aplicativo Electron.');
+}
+
 
 async function initializeAppState() {
-  await window.AppStateManager.initialize(ipcRenderer);
+  await window.AppStateManager.initialize(ipc);
   const state = window.AppStateManager.state;
   if (state?.tweaks) {
     for (const tw of (window.TweaksDB || [])) {
@@ -17,7 +21,7 @@ async function initializeAppState() {
   renderTrackedGames();
   syncGameControls();
   try {
-    const initialBackup = await ipcRenderer.invoke(
+    const initialBackup = await ipc.invoke(
       'ensure-initial-tweak-backup',
       Object.fromEntries((window.TweaksDB || []).map(tweak => [tweak.id, Boolean(tweak.active)]))
     );
@@ -48,7 +52,7 @@ function syncConfigControls(preferences) {
 }
 
 async function refreshElevationStatus() {
-  const status = await ipcRenderer.invoke('get-elevation-status');
+  const status = await ipc.invoke('get-elevation-status');
   const element = document.getElementById('cfgElevationStatus');
   if (!element) return;
   element.textContent = status.administrator
@@ -68,9 +72,9 @@ document.getElementById('appRoot').innerHTML = [
   window.TelaConfig
 ].filter(Boolean).join('');
 
-document.getElementById('btnMin').onclick = () => ipcRenderer.send('win-min');
-document.getElementById('btnMax').onclick = () => ipcRenderer.send('win-max');
-document.getElementById('btnClose').onclick = () => ipcRenderer.send('win-close');
+document.getElementById('btnMin').onclick = () => ipc.send('win-min');
+document.getElementById('btnMax').onclick = () => ipc.send('win-max');
+document.getElementById('btnClose').onclick = () => ipc.send('win-close');
 
 function showToast(msg) {
   const box = document.getElementById('toastBox');
@@ -172,17 +176,17 @@ async function clearOperationHistory() {
 }
 
 async function exportAppPreferences() {
-  const result = await ipcRenderer.invoke('export-app-preferences');
+  const result = await ipc.invoke('export-app-preferences');
   showToast(result.ok ? 'Preferências exportadas!' : (result.canceled ? 'Exportação cancelada.' : 'Falha ao exportar preferências.'));
 }
 
 async function importAppPreferences() {
-  const result = await ipcRenderer.invoke('import-app-preferences');
+  const result = await ipc.invoke('import-app-preferences');
   if (!result.ok) {
     showToast(result.canceled ? 'Importação cancelada.' : (result.error || 'Falha ao importar preferências.'));
     return;
   }
-  await window.AppStateManager.initialize(ipcRenderer);
+  await window.AppStateManager.initialize(ipc);
   syncConfigControls(window.AppStateManager.state?.preferences || {});
   setGlassOpacity(window.AppStateManager.state?.preferences?.glassOpacity || '0.84');
   setNavPosition(window.AppStateManager.state?.preferences?.navPosition || 'top');
@@ -191,7 +195,7 @@ async function importAppPreferences() {
 }
 
 function openAppStateFolder() {
-  ipcRenderer.invoke('open-app-state-folder');
+  ipc.invoke('open-app-state-folder');
   showToast('Pasta de configuração aberta!');
 }
 
@@ -205,8 +209,8 @@ function openResetPreferencesReview() {
 
 async function confirmResetPreferences() {
   closeModal();
-  const preferences = await ipcRenderer.invoke('reset-app-preferences');
-  await window.AppStateManager.initialize(ipcRenderer);
+  const preferences = await ipc.invoke('reset-app-preferences');
+  await window.AppStateManager.initialize(ipc);
   syncConfigControls(preferences);
   setGlassOpacity(preferences.glassOpacity);
   setNavPosition(preferences.navPosition);
@@ -280,7 +284,7 @@ async function updateAllMetricsNow() {
   if (metricsUpdateInFlight) return;
   metricsUpdateInFlight = true;
   try {
-    const m = await ipcRenderer.invoke('get-metrics');
+    const m = await ipc.invoke('get-metrics');
     window._lastMetrics = m;
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
 
@@ -328,7 +332,7 @@ async function updateAllMetricsNow() {
 }
 
 async function initHardwareAndMetrics() {
-  const hw = await ipcRenderer.invoke('get-hardware');
+  const hw = await ipc.invoke('get-hardware');
   await window.AppStateManager.saveHardware(hw);
   window._benchHardware = hw;
   const benchHardware = document.getElementById('benchHardwareLabel');
@@ -602,7 +606,7 @@ async function confirmTweak(id, state) {
   window._criticalActionRunning = true;
   closeModal();
   try {
-    const result = await ipcRenderer.invoke('exec-command', state ? tw.onCmd : tw.offCmd);
+    const result = await ipc.invoke('exec-command', state ? tw.onCmd : tw.offCmd);
     if (result.ok) tw.active = state;
     await saveTweakState(id, tw.active);
     await window.AppStateManager.recordOperation('Ajustes do Windows', tw.title + ': ' + (tw.active ? 'Ativado' : 'Restaurado'), Boolean(result.ok));
@@ -615,10 +619,10 @@ async function confirmTweak(id, state) {
 }
 
 async function saveTweakState(id, active) {
-  const state = await ipcRenderer.invoke('get-app-state');
+  const state = await ipc.invoke('get-app-state');
   const tweaks = { ...(state.tweaks || {}) };
   tweaks[id] = active;
-  const saved = await ipcRenderer.invoke('save-tweak-states', tweaks);
+  const saved = await ipc.invoke('save-tweak-states', tweaks);
   if (window.AppStateManager?.state) {
     window.AppStateManager.state.tweaks = saved;
   }
@@ -646,7 +650,7 @@ async function applyAllOneClick() {
   try {
     if (restoreEnabled) {
       document.getElementById('oneClickProgressText').textContent = 'Criando ponto de restauração...';
-      const restoreResult = await ipcRenderer.invoke('exec-command', 'powershell -NoProfile -Command "Checkpoint-Computer -Description \'FelipeFPS_1Click_Backup\' -RestorePointType \'MODIFY_SETTINGS\'"');
+      const restoreResult = await ipc.invoke('exec-command', 'powershell -NoProfile -Command "Checkpoint-Computer -Description \'FelipeFPS_1Click_Backup\' -RestorePointType \'MODIFY_SETTINGS\'"');
       restoreSuccess = Boolean(restoreResult.ok);
       if (!restoreSuccess) {
         await window.AppStateManager.recordOperation('Otimização 1-Click', 'Ponto de restauração não criado; execução cancelada', false);
@@ -662,7 +666,7 @@ async function applyAllOneClick() {
       const tw = selected[i];
       document.getElementById('oneClickProgressText').textContent = 'Aplicando: ' + tw.title;
       originals[tw.id] = tw.active;
-      const result = await ipcRenderer.invoke('exec-command', tw.onCmd);
+      const result = await ipc.invoke('exec-command', tw.onCmd);
       tw.active = result.ok ? true : originals[tw.id];
       await saveTweakState(tw.id, tw.active);
       results.push({ id: tw.id, title: tw.title, success: Boolean(result.ok), message: result.ok ? 'Aplicado' : 'Falhou' });
@@ -671,9 +675,9 @@ async function applyAllOneClick() {
 
     if (cleanupEnabled) {
       document.getElementById('oneClickProgressText').textContent = 'Limpando temporários e caches...';
-      const items = await ipcRenderer.invoke('scan-cleanup');
+      const items = await ipc.invoke('scan-cleanup');
       for (const item of items.filter(i => i.cat === 'temporarios' || i.cat === 'navegadores')) {
-        await ipcRenderer.invoke('clean-target', item.path);
+        await ipc.invoke('clean-target', item.path);
       }
       results.push({ id: 'cleanup', title: 'Limpeza segura', success: true, message: 'Concluída' });
       document.getElementById('oneClickProgress').style.width = '100%';
@@ -687,7 +691,7 @@ async function applyAllOneClick() {
       restoreSuccess,
       appliedAt: new Date().toISOString()
     };
-    const savedOneClick = await ipcRenderer.invoke('save-oneclick-state', report);
+    const savedOneClick = await ipc.invoke('save-oneclick-state', report);
     if (window.AppStateManager?.state) {
       window.AppStateManager.state.oneClick = savedOneClick;
     }
@@ -754,7 +758,7 @@ function renderOneClickReport(report) {
 }
 
 async function rollbackOneClick() {
-  const state = await ipcRenderer.invoke('get-app-state');
+  const state = await ipc.invoke('get-app-state');
   const oneClick = state?.oneClick;
   if (!oneClick?.originals) return showToast('Não há execução para reverter.');
   if (window._criticalActionRunning) return;
@@ -764,7 +768,7 @@ async function rollbackOneClick() {
     for (const [id, originalState] of Object.entries(oneClick.originals)) {
       const tw = (window.TweaksDB || []).find(t => t.id === id);
       if (!tw) continue;
-      const result = await ipcRenderer.invoke('exec-command', originalState ? tw.onCmd : tw.offCmd);
+      const result = await ipc.invoke('exec-command', originalState ? tw.onCmd : tw.offCmd);
       if (result.ok) {
         tw.active = originalState;
         await saveTweakState(tw.id, tw.active);
@@ -798,7 +802,7 @@ async function confirmRestoreAllDefaults() {
     let failures = 0;
     for (const tw of (window.TweaksDB || [])) {
       if (tw.offCmd) {
-        const result = await ipcRenderer.invoke('exec-command', tw.offCmd);
+        const result = await ipc.invoke('exec-command', tw.offCmd);
         if (result.ok) {
           tw.active = false;
           await saveTweakState(tw.id, false);
@@ -848,7 +852,7 @@ function updateHomeOptimizationSummary() {
 }
 async function renderSystemSub(box, sub) {
   if (sub === 'energia') {
-    const plans = await ipcRenderer.invoke('get-power-plans');
+    const plans = await ipc.invoke('get-power-plans');
     window._powerPlansCache = Array.isArray(plans) ? plans : [];
     let html = '<div class="section-header"><div><h2>Energia</h2><p style="font-size:12px;color:var(--text-muted)">Gerencie planos de energia e desempenho.</p></div>';
     html += '<div style="display:flex;gap:8px;"><button class="btn-glass" onclick="importPowPlan()">' + iconSvg('folder') + ' Importar .pow</button>';
@@ -860,7 +864,7 @@ async function renderSystemSub(box, sub) {
     html += '</div>';
     box.innerHTML = html;
   } else if (sub === 'inicializacao') {
-    const startupItems = await ipcRenderer.invoke('get-startup');
+    const startupItems = await ipc.invoke('get-startup');
     if (!Array.isArray(startupItems)) {
       const error = startupItems && startupItems.error
         ? escapeScheduledTaskHtml(startupItems.error)
@@ -873,10 +877,10 @@ async function renderSystemSub(box, sub) {
   } else if (sub === 'limpeza') {
     renderCleanupList(box, 'todas');
   } else if (sub === 'servicos') {
-    window._servicesCache = await ipcRenderer.invoke('get-services');
+    window._servicesCache = await ipc.invoke('get-services');
     renderServicesFiltered(box, 'todos', '');
   } else if (sub === 'aplicativos') {
-    window._installedAppsCache = await ipcRenderer.invoke('get-apps');
+    window._installedAppsCache = await ipc.invoke('get-apps');
     window._installedAppsFilter = 'todos';
     window._installedAppsSearch = '';
     renderInstalledApps(box);
@@ -971,7 +975,7 @@ async function loadScheduledTasks(box = document.getElementById('optSubContainer
 
   let result;
   try {
-    result = await ipcRenderer.invoke('get-scheduled-task-status', catalog.map(task => task.path));
+    result = await ipc.invoke('get-scheduled-task-status', catalog.map(task => task.path));
   } catch (error) {
     console.error('Falha ao consultar tarefas agendadas:', error);
     box.innerHTML = '<div class="scheduled-tasks-message scheduled-tasks-error"><strong>Falha ao carregar tarefas.</strong><p>' +
@@ -1138,7 +1142,7 @@ async function confirmScheduledTaskChange() {
   window._criticalActionRunning = true;
   closeModal();
   try {
-    const result = await ipcRenderer.invoke('set-scheduled-task', { path: task.path, enabled: task.enabled });
+    const result = await ipc.invoke('set-scheduled-task', { path: task.path, enabled: task.enabled });
     let historySaved = true;
     try {
       await window.AppStateManager.recordOperation('Tarefas em segundo plano',
@@ -1262,7 +1266,7 @@ function renderServicesFiltered(box, filter = 'todos', search = '') {
 }
 
 async function renderCleanupList(box, cat = 'todas') {
-  const items = await ipcRenderer.invoke('scan-cleanup');
+  const items = await ipc.invoke('scan-cleanup');
   window._cleanupCache = Array.isArray(items) ? items : [];
   const filtered = window._cleanupCache.map((item, sourceIndex) => ({ item, sourceIndex }))
     .filter(({ item }) => cat === 'todas' || item.cat === cat);
@@ -1299,7 +1303,7 @@ async function cleanSingle(folderPath, cat) {
 }
 
 async function cleanAllItems(cat) {
-  const items = await ipcRenderer.invoke('scan-cleanup');
+  const items = await ipc.invoke('scan-cleanup');
   const selected = items.filter(i => cat === 'todas' || i.cat === cat);
   openCleanupReview(selected.map(i => i.path).filter(Boolean), cat, cat === 'todas' ? 'Limpeza completa' : 'Limpeza da categoria');
 }
@@ -1324,7 +1328,7 @@ async function confirmCleanup() {
   const cat = window._cleanupReviewCat || 'todas';
   let failures = 0;
   for (const folderPath of paths) {
-    const result = await ipcRenderer.invoke('clean-target', folderPath);
+    const result = await ipc.invoke('clean-target', folderPath);
     if (!result.ok) failures++;
   }
   await window.AppStateManager.recordOperation('Limpeza', cat === 'todas' ? 'Limpeza completa' : 'Limpeza da categoria', failures === 0);
@@ -1388,7 +1392,7 @@ async function confirmWindowsAction() {
   window._criticalActionRunning = true;
   closeModal();
   try {
-    const result = await ipcRenderer.invoke('exec-command', action.cmd);
+    const result = await ipc.invoke('exec-command', action.cmd);
     await window.AppStateManager.recordOperation(action.module, action.title, Boolean(result.ok));
     showToast(result.ok ? action.title + ': concluído.' : 'Falha ao executar: ' + action.title);
     if (result.ok) {
@@ -1443,7 +1447,7 @@ async function addUltimatePlan() {
 }
 
 async function importPowPlan() {
-  const r = await ipcRenderer.invoke('import-pow-plan');
+  const r = await ipc.invoke('import-pow-plan');
   if (!r.canceled) {
     showToast(r.ok ? 'Plano .pow importado!' : 'Erro ao importar');
     renderSystemSub(document.getElementById('optSubContainer'), 'energia');
@@ -1484,7 +1488,7 @@ async function confirmStartupAppChange() {
   window._criticalActionRunning = true;
   closeModal();
   try {
-    const result = await ipcRenderer.invoke('set-startup-app-enabled', {
+    const result = await ipc.invoke('set-startup-app-enabled', {
       name: app.Name,
       approvalPath: app.ApprovalPath,
       enabled: pending.enabled
@@ -1521,7 +1525,7 @@ async function freeMemory() {
 }
 
 async function openMemoryReview() {
-  const m = await ipcRenderer.invoke('get-metrics');
+  const m = await ipc.invoke('get-metrics');
   openModal(
     '<div class="section-header"><div><h3>Atualização de memória</h3><p style="font-size:12px;color:var(--text-muted)">A leitura será atualizada sem forçar processos ou encerramentos.</p></div><button class="win-btn" onclick="closeModal()">✕</button></div>' +
     '<div class="glass-card"><div class="card-label">Uso atual da RAM</div><div class="card-val">' + m.ramPct + '%</div><div class="card-sub">' + m.ramUsedGB + ' / ' + m.ramTotalGB + ' GB</div></div>' +
@@ -1585,7 +1589,7 @@ async function runDnsBenchmark() {
       for (let index = 0; index < DNS_PROBE_COUNT; index++) {
         listEl.innerHTML = '<div class="dns-loading">Testando ' + escapeBackupText(provider.name) +
           ' (' + (index + 1) + '/' + DNS_PROBE_COUNT + ')...</div>';
-        const probe = await ipcRenderer.invoke('ping-dns', provider.primary);
+        const probe = await ipc.invoke('ping-dns', provider.primary);
         if (probe?.ok && Number.isFinite(probe.ms) && probe.ms >= 0 &&
           Number.isInteger(probe.answers) && probe.answers > 0) samples.push(probe.ms);
       }
@@ -1684,7 +1688,7 @@ async function refreshNetworkInfo() {
   const gatewayEl = document.getElementById('networkGateway');
   let info;
   try {
-    info = await ipcRenderer.invoke('get-network-info');
+    info = await ipc.invoke('get-network-info');
   } catch (error) {
     console.error('Falha ao consultar a conexão de rede:', error);
     info = { ok: false, error: error?.message || 'Falha ao consultar a rede.' };
@@ -1707,7 +1711,7 @@ async function refreshNetworkInfo() {
   const restoreButton = document.getElementById('restoreDnsButton');
   if (restoreButton) {
     try {
-      restoreButton.disabled = !(await ipcRenderer.invoke('get-dns-backup'));
+      restoreButton.disabled = !(await ipc.invoke('get-dns-backup'));
     } catch (error) {
       console.error('Falha ao consultar o backup DNS:', error);
       restoreButton.disabled = true;
@@ -1772,7 +1776,7 @@ async function confirmDnsChange() {
       showToast('A conexão mudou desde a revisão. Confira o adaptador e tente novamente.');
       return;
     }
-    const saved = await ipcRenderer.invoke('save-dns-backup', {
+    const saved = await ipc.invoke('save-dns-backup', {
       adapterName: info.name,
       interfaceIndex: info.interfaceIndex,
       dns: Array.isArray(info.dns) ? info.dns.filter(isValidDnsIPv4ForRenderer) : [],
@@ -1782,7 +1786,7 @@ async function confirmDnsChange() {
       showToast(saved?.error || 'Não foi possível salvar o backup DNS; a alteração foi cancelada.');
       return;
     }
-    const result = await ipcRenderer.invoke('set-network-dns', {
+    const result = await ipc.invoke('set-network-dns', {
       adapterName: info.name,
       interfaceIndex: info.interfaceIndex,
       servers: [pending.primary, pending.secondary]
@@ -1805,7 +1809,7 @@ async function confirmDnsChange() {
 async function openRestoreDnsReview() {
   let backup = null;
   try {
-    backup = await ipcRenderer.invoke('get-dns-backup');
+    backup = await ipc.invoke('get-dns-backup');
   } catch (error) {
     console.error('Falha ao carregar o backup DNS:', error);
     showToast('Não foi possível carregar o backup DNS.');
@@ -1851,13 +1855,13 @@ async function confirmRestoreDns() {
   window._criticalActionRunning = true;
   closeModal();
   try {
-    const backup = await ipcRenderer.invoke('get-dns-backup');
+    const backup = await ipc.invoke('get-dns-backup');
     if (!backup || backup.adapterName !== pending.adapterName ||
       (Number.isSafeInteger(backup.interfaceIndex) && backup.interfaceIndex !== pending.interfaceIndex)) {
       showToast('O backup mudou desde a revisão. Abra a restauração novamente.');
       return;
     }
-    const result = await ipcRenderer.invoke('restore-network-dns', {
+    const result = await ipc.invoke('restore-network-dns', {
       adapterName: pending.adapterName,
       interfaceIndex: pending.interfaceIndex,
       servers: pending.servers
@@ -1894,7 +1898,7 @@ function addCustomGameExe() {
     }
     i.value = '';
     renderTrackedGames();
-    ipcRenderer.invoke('save-game-state', {
+    ipc.invoke('save-game-state', {
       library: window._installedGames || [],
       preferences: window._gamePreferences || {},
       trackedExecutables: trackedGames
@@ -1905,7 +1909,7 @@ function addCustomGameExe() {
 
 async function scanRunningGames(silent = false) {
   const extra = trackedGames.map(g => g.replace(/\.exe$/i, '')).filter(Boolean);
-  const status = await ipcRenderer.invoke('get-live-game-status', extra);
+  const status = await ipc.invoke('get-live-game-status', extra);
   window._lastDetectedGameStatus = status;
   const f = status.detected;
   const s = document.getElementById('detectedGameStatus');
@@ -1965,7 +1969,7 @@ function toggleLiveBoostOption(opt, en) {
   window._gamePreferences = window._gamePreferences || {};
   window._gamePreferences.liveBoost = window._gamePreferences.liveBoost || {};
   window._gamePreferences.liveBoost[opt] = Boolean(en);
-  ipcRenderer.invoke('save-game-state', {
+  ipc.invoke('save-game-state', {
     library: window._installedGames || [],
     preferences: window._gamePreferences,
     trackedExecutables: trackedGames
@@ -1993,7 +1997,7 @@ function toggleLiveBoostDisclosure(button) {
 }
 
 async function openWindowsSettings(uri) {
-  const result = await ipcRenderer.invoke('open-windows-settings', uri);
+  const result = await ipc.invoke('open-windows-settings', uri);
   if (!result?.ok) showToast(result?.error || 'Não foi possível abrir as Configurações do Windows.');
 }
 
@@ -2003,14 +2007,14 @@ async function loadInstalledGames() {
   const st = document.getElementById('gameStoreFilter')?.value || 'todas';
   const q = (document.getElementById('gameSearchInput')?.value || '').toLowerCase();
   el.innerHTML = '<p style="color:var(--text-muted);font-size:12px;padding:12px;">Lendo biblioteca instalada...</p>';
-  const games = await ipcRenderer.invoke('get-installed-games');
+  const games = await ipc.invoke('get-installed-games');
   window._installedGames = Array.isArray(games) ? games : [];
   for (const game of window._installedGames) {
     if (game.name === 'PUBG: BATTLEGROUNDS' && !trackedGames.includes('TslGame.exe')) {
       trackedGames.push('TslGame.exe');
     }
   }
-  await ipcRenderer.invoke('save-game-state', {
+  await ipc.invoke('save-game-state', {
     library: window._installedGames,
     preferences: window._gamePreferences || {},
     trackedExecutables: trackedGames
@@ -2049,7 +2053,7 @@ async function launchInstalledGameByIndex(index) {
     showToast('Iniciando ' + game.name + ' em ' + delaySeconds + 's...');
     await new Promise(resolve => setTimeout(resolve, delaySeconds * 1000));
   }
-  const result = await ipcRenderer.invoke('launch-installed-game', game);
+  const result = await ipc.invoke('launch-installed-game', game);
   await window.AppStateManager.recordOperation('Modo Jogos', 'Iniciar ' + game.name, Boolean(result?.ok));
   showToast(result.ok ? 'Iniciando ' + game.name : 'Não foi possível iniciar o jogo.');
 }
@@ -2084,7 +2088,7 @@ async function saveGamePreference(gameName, preference, value) {
   window._gamePreferences = window._gamePreferences || {};
   window._gamePreferences[gameName] = window._gamePreferences[gameName] || {};
   window._gamePreferences[gameName][preference] = typeof value === 'string' ? value : Boolean(value);
-  await ipcRenderer.invoke('save-game-state', {
+  await ipc.invoke('save-game-state', {
     library: window._installedGames || [],
     preferences: window._gamePreferences,
     trackedExecutables: trackedGames
@@ -2151,7 +2155,7 @@ async function confirmLiveBoost() {
   window._criticalActionRunning = true;
   closeModal();
   try {
-    const result = await ipcRenderer.invoke('apply-live-boost', pending);
+    const result = await ipc.invoke('apply-live-boost', pending);
     await window.AppStateManager.recordOperation(
       'Live Boost',
       pending.gameName ? 'Live Boost: ' + pending.gameName : 'Live Boost (DNS)',
@@ -2182,8 +2186,8 @@ async function refreshSystemDiagnostics() {
   setTxt('diagRam', 'Lendo...');
   setTxt('diagDisk', 'Lendo...');
 
-  const inventory = await ipcRenderer.invoke('get-diagnostic-inventory');
-  const disks = await ipcRenderer.invoke('get-disk-diagnostics');
+  const inventory = await ipc.invoke('get-diagnostic-inventory');
+  const disks = await ipc.invoke('get-disk-diagnostics');
 
   const cpu = inventory.cpu || {};
   setTxt('diagCpu', cpu.Name || 'Não identificado');
@@ -2218,7 +2222,7 @@ async function refreshSystemDiagnostics() {
 let benchRuns = [];
 
 async function initBenchHistory() {
-  const history = await ipcRenderer.invoke('get-benchmark-history');
+  const history = await ipc.invoke('get-benchmark-history');
   benchRuns = Array.isArray(history) ? history : [];
   const a = document.getElementById('benchHistA');
   const b = document.getElementById('benchHistB');
@@ -2325,12 +2329,12 @@ async function startBenchmark() {
     document.getElementById('benchBar').style.width = percentage + '%';
     document.getElementById('benchPctLabel').textContent = percentage + '% concluído';
   };
-  const onBenchmarkProgress = (_event, detail) => progress(detail.stage, detail.round, detail.percentage);
+  const onBenchmarkProgress = (detail) => progress(detail.stage, detail.round, detail.percentage);
   button.disabled = true;
-  ipcRenderer.on('benchmark-progress', onBenchmarkProgress);
+  const unsubscribeBenchmarkProgress = ipc.on('benchmark-progress', onBenchmarkProgress);
   try {
     const gpuRoundMs = await runGpuBenchmarkRounds(progress);
-    const result = await ipcRenderer.invoke('run-real-benchmark', gpuRoundMs);
+    const result = await ipc.invoke('run-real-benchmark', gpuRoundMs);
     await initBenchHistory();
     document.getElementById('benchStage').textContent = 'Teste concluído e salvo no histórico';
     document.getElementById('benchBar').style.width = '100%';
@@ -2345,7 +2349,7 @@ async function startBenchmark() {
     document.getElementById('benchPctLabel').textContent = 'Nenhum resultado foi registrado';
     showToast('Falha no benchmark: ' + (error.message || 'consulte o console para mais detalhes.'));
   } finally {
-    ipcRenderer.removeListener('benchmark-progress', onBenchmarkProgress);
+    unsubscribeBenchmarkProgress();
     button.disabled = false;
   }
 }
@@ -2508,7 +2512,7 @@ function createRestorePoint() {
 }
 
 async function loadCorrectionHistory() {
-  const history = await ipcRenderer.invoke('get-correction-history');
+  const history = await ipc.invoke('get-correction-history');
   const el = document.getElementById('correctionHistoryList');
   if (!el) return;
   if (!history.length) {
@@ -2525,7 +2529,7 @@ function renderTools() {
   renderToolsFiltered('Todas');
 }
 async function openHostsEditor() {
-  const txt = await ipcRenderer.invoke('read-hosts');
+  const txt = await ipc.invoke('read-hosts');
   let m = '<div class="section-header">';
   m += '<h3>Editor de Hosts</h3>';
   m += '<button class="win-btn" onclick="closeModal()">✕</button>';
@@ -2542,7 +2546,7 @@ async function openHostsEditor() {
 
 async function saveHostsFile() {
   const val = document.getElementById('hostsArea').value;
-  const r = await ipcRenderer.invoke('save-hosts', val);
+  const r = await ipc.invoke('save-hosts', val);
   showToast(r.ok ? 'Hosts salvo!' : 'Abra como Admin!');
   closeModal();
 }
@@ -2550,7 +2554,7 @@ async function saveHostsFile() {
 async function openEventViewer(logName = 'System') {
   const allowedLogs = ['System', 'Application', 'Setup'];
   const activeLog = allowedLogs.includes(logName) ? logName : 'System';
-  const evs = await ipcRenderer.invoke('get-events', activeLog);
+  const evs = await ipc.invoke('get-events', activeLog);
   let rows = '';
   for (const e of (Array.isArray(evs) ? evs : [])) {
     const lvl = e.LevelDisplayName || 'Info';
@@ -2571,7 +2575,7 @@ async function openEventViewer(logName = 'System') {
 }
 
 async function openDefragModal() {
-  const m = await ipcRenderer.invoke('get-metrics');
+  const m = await ipc.invoke('get-metrics');
   const rows = (m.disks || []).map(d => {
     const validDrive = /^[A-Z]:$/i.test(String(d.DeviceID || ''));
     return '<div class="item-row">' +
@@ -2765,8 +2769,8 @@ async function loadTweakBackups() {
   let initialBackup;
   try {
     [backups, initialBackup] = await Promise.all([
-      ipcRenderer.invoke('get-tweak-backups'),
-      ipcRenderer.invoke('get-initial-tweak-backup')
+      ipc.invoke('get-tweak-backups'),
+      ipc.invoke('get-initial-tweak-backup')
     ]);
   } catch (error) {
     console.error('Falha ao carregar backups dos ajustes:', error);
@@ -2828,7 +2832,7 @@ async function loadTweakBackups() {
 async function createTweakBackup() {
   const tweaks = Object.fromEntries((window.TweaksDB || []).map(tweak => [tweak.id, Boolean(tweak.active)]));
   try {
-    const result = await ipcRenderer.invoke('save-tweak-backup', tweaks);
+    const result = await ipc.invoke('save-tweak-backup', tweaks);
     if (!result.ok) {
       showToast(result.error || 'Não foi possível criar o backup.');
       return;
@@ -2842,7 +2846,7 @@ async function createTweakBackup() {
 }
 
 async function openInitialTweakBackupRestore() {
-  const backup = await ipcRenderer.invoke('get-initial-tweak-backup');
+  const backup = await ipc.invoke('get-initial-tweak-backup');
   if (!backup || !backup.tweaks || typeof backup.tweaks !== 'object') {
     showToast('Snapshot inicial indisponível.');
     return;
@@ -2855,7 +2859,7 @@ async function openTweakBackupRestore(backupId) {
     showToast('Identificador de backup inválido.');
     return;
   }
-  const backups = await ipcRenderer.invoke('get-tweak-backups');
+  const backups = await ipc.invoke('get-tweak-backups');
   const backup = (backups || []).find(item => item.id === backupId);
   if (!backup || !backup.tweaks || typeof backup.tweaks !== 'object') {
     showToast('Backup não encontrado ou inválido.');
@@ -2889,7 +2893,7 @@ function showTweakBackupRestoreDialog(backup, selectedTweaks, title) {
 }
 
 async function compareAndRevertLatestBackup() {
-  const backups = await ipcRenderer.invoke('get-tweak-backups');
+  const backups = await ipc.invoke('get-tweak-backups');
   const backup = Array.isArray(backups) ? backups[0] : null;
   if (!backup) {
     showToast('Crie um backup manual antes de comparar.');
@@ -2920,7 +2924,7 @@ function confirmClearTweakBackups() {
 
 async function clearTweakBackups() {
   try {
-    const result = await ipcRenderer.invoke('clear-tweak-backups');
+    const result = await ipc.invoke('clear-tweak-backups');
     closeModal();
     if (!result.ok) {
       showToast('Não foi possível limpar os backups manuais.');
@@ -2945,7 +2949,7 @@ async function loadRestorePoints() {
   if (restoreButton) restoreButton.disabled = true;
   select.innerHTML = '<option value="">Consultando o Windows...</option>';
   try {
-    const result = await ipcRenderer.invoke('get-restore-points');
+    const result = await ipc.invoke('get-restore-points');
     if (!result?.ok) {
       select.innerHTML = '<option value="">Não foi possível carregar</option>';
       if (status) status.textContent = result?.error || 'Não foi possível consultar os pontos do Windows.';
@@ -2999,7 +3003,7 @@ function restoreSelectedWindowsPoint() {
 
 async function openSystemProtection() {
   try {
-    const result = await ipcRenderer.invoke('open-system-protection');
+    const result = await ipc.invoke('open-system-protection');
     if (!result.ok) {
       console.error('Não foi possível abrir a Proteção do Sistema:', result.error);
       showToast(result.error || 'Não foi possível abrir a Proteção do Sistema.');
@@ -3038,7 +3042,7 @@ async function confirmTweakBackupRestore() {
         failures++;
         continue;
       }
-      const result = await ipcRenderer.invoke('exec-command', command);
+      const result = await ipc.invoke('exec-command', command);
       if (result.ok) {
         tweak.active = enabled;
         await saveTweakState(tweak.id, enabled);
@@ -3067,8 +3071,8 @@ async function confirmCorrection() {
   window._criticalActionRunning = true;
   closeModal();
   try {
-    const result = await ipcRenderer.invoke('exec-command', correction.cmd);
-    await ipcRenderer.invoke('save-correction-history', {
+    const result = await ipc.invoke('exec-command', correction.cmd);
+    await ipc.invoke('save-correction-history', {
       id: Date.now().toString(),
       title: correction.title,
       category: correction.cat,

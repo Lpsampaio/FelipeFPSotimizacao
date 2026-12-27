@@ -122,6 +122,22 @@ if (startupRendererSource) {
   startupStatusFilters = activeItems === 1 && activeOnly && disabledItems === 1 &&
     startupBox.innerHTML.includes('Disabled App');
 }
+const preload = fs.readFileSync('preload.js', 'utf8');
+const stateManager = fs.readFileSync('state-manager.js', 'utf8');
+function extractChannelList(source, setName) {
+  const match = source.match(new RegExp('const ' + setName + ' = new Set\\(\\[([\\s\\S]*?)\\]\\);'));
+  if (!match) return [];
+  return [...match[1].matchAll(/'([^']+)'/g)].map(entry => entry[1]);
+}
+const preloadInvokeChannels = extractChannelList(preload, 'invokeChannels');
+const preloadSendChannels = extractChannelList(preload, 'sendChannels');
+const preloadEventChannels = extractChannelList(preload, 'eventChannels');
+const mainHandleChannels = [...main.matchAll(/ipcMain\.handle\('([^']+)'/g)].map(entry => entry[1]);
+const mainOnChannels = [...main.matchAll(/ipcMain\.on\('([^']+)'/g)].map(entry => entry[1]);
+const mainEventChannels = [...main.matchAll(/sender\.send\('([^']+)'/g)].map(entry => entry[1]);
+const rendererInvokeChannels = [...(app + stateManager).matchAll(/\.invoke\(\s*'([^']+)'/g)].map(entry => entry[1]);
+const rendererSendChannels = [...(app + stateManager).matchAll(/\.send\(\s*'([^']+)'/g)].map(entry => entry[1]);
+
 const checks = {
   windowsActionReview: app.includes('openWindowsActionReview'),
   confirmationLocked: app.includes('_criticalActionRunning'),
@@ -180,7 +196,22 @@ const checks = {
       ids.size === db.length &&
       onCmds.size === db.length &&
       db.every(t => t.active === false && t.onCmd && t.offCmd);
-  })()
+  })(),
+  secureBridgeRenderer: main.includes("preload: path.join(__dirname, 'preload.js')") &&
+    main.includes('sandbox: true') &&
+    main.includes('contextIsolation: true') &&
+    main.includes('nodeIntegration: false') &&
+    !app.includes("require('electron')") &&
+    !stateManager.includes("require('electron')") &&
+    !app.includes('ipcRenderer') &&
+    !stateManager.includes('ipcRenderer'),
+  preloadAllowlistSync: preloadInvokeChannels.length > 0 &&
+    preloadInvokeChannels.every(channel => mainHandleChannels.includes(channel)) &&
+    rendererInvokeChannels.every(channel => preloadInvokeChannels.includes(channel)) &&
+    preloadSendChannels.every(channel => mainOnChannels.includes(channel)) &&
+    rendererSendChannels.every(channel => preloadSendChannels.includes(channel)) &&
+    mainEventChannels.every(channel => preloadEventChannels.includes(channel)),
+  preloadPackaged: packageJson.build.files.includes('preload.js')
 };
 
 console.log(JSON.stringify(checks, null, 2));

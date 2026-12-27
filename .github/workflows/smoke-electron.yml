@@ -6,11 +6,6 @@ name: Smoke test (Electron/Windows)
 
 on:
   workflow_dispatch:
-  # TEMPORARIO: o GitHub so aceita workflow_dispatch de workflows que ja
-  # estao na branch padrao (main); este push existe apenas para o primeiro
-  # disparo a partir desta branch e sera removido em seguida.
-  push:
-    branches: [arena/b8bcd3bb-felipefpsotimizacao]
 
 jobs:
   smoke-electron:

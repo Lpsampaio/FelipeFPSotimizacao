@@ -5,7 +5,7 @@ window.TelaMemoria = `
         <h2>Memória</h2>
         <p style="font-size:12px;color:var(--text-muted)">Acompanhe o uso da RAM em tempo real e libere memória ociosa.</p>
       </div>
-      <button class="btn-neon" onclick="openMemoryReview()">${iconSvg('bolt')} Atualizar memória</button>
+      <button class="btn-neon" data-action="openMemoryReview">${iconSvg('bolt')} Atualizar memória</button>
     </div>
 
     <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin-top:14px;">

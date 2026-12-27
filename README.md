@@ -24,6 +24,11 @@ O benchmark compara resultados locais da mesma versão neste PC. A etapa de GPU 
 
 A versão atual do FelipeFPS não utiliza planos FREE/PRO nem exige assinatura para acessar seus recursos.
 
+## Segurança (IPC)
+
+O renderer roda sem acesso ao Node (`nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`). A única ponte com o processo principal é o `preload.js`, que expõe `window.felipeApi` com uma allowlist de canais sincronizada com os handlers registrados em `main.js` e com os usos no renderer — essa sincronia é verificada automaticamente por `npm test` (`test-safety-audit.js`). A interface usa delegação de eventos (`data-action`) em vez de handlers inline (`onclick` etc.), o que permite a CSP com `script-src 'self'` sem `'unsafe-inline'`; o `'unsafe-inline'` restante em `style-src` existe apenas para os atributos `style=` já utilizados nas telas.
+
+
 ## Requisitos
 
 - Windows 10 ou Windows 11, 64 bits.

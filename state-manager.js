@@ -1,9 +1,9 @@
 window.AppStateManager = {
   state: null,
 
-  async initialize(ipcRenderer) {
-    this.ipc = ipcRenderer;
-    this.state = await ipcRenderer.invoke('get-app-state');
+  async initialize(ipc) {
+    this.ipc = ipc;
+    this.state = await ipc.invoke('get-app-state');
     this.applyPreferences();
     return this.state;
   },
@@ -11,8 +11,8 @@ window.AppStateManager = {
   applyPreferences() {
     if (!this.state) return;
     const preferences = this.state.preferences || {};
-    if (preferences.glassOpacity) setGlassOpacity(preferences.glassOpacity);
-    if (preferences.navPosition) setNavPosition(preferences.navPosition);
+    if (preferences.glassOpacity) window.FelipeApp.setGlassOpacity(preferences.glassOpacity);
+    if (preferences.navPosition) window.FelipeApp.setNavPosition(preferences.navPosition);
     document.body.classList.toggle('compact-mode', Boolean(preferences.compactMode));
   },
 

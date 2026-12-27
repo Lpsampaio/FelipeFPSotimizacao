@@ -1,0 +1,15 @@
+# Dependências instaladas localmente
+node_modules/
+
+# Artefatos de build (executável portátil gerado por electron-builder)
+dist/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Arquivos de sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

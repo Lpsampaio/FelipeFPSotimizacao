@@ -2,10 +2,11 @@ const fs = require('fs');
 const vm = require('vm');
 const { average, scoreFromDuration, variationPercent, benchmarkPhaseProgress } = require('./benchmark-utils');
 
-const files = ['app.js', 'main.js', 'benchmark-utils.js', 'icons.js', 'tela-analise-correcoes.js', 'tela-jogos-rede.js', 'tela-otimizacao.js'];
+const files = ['app.js', 'main.js', 'benchmark-utils.js', 'icons.js', 'tela-analise-correcoes.js', 'tela-jogos-rede.js', 'tela-otimizacao.js', 'correcoes-db.js', 'tweaks-db.js', 'ipc-context.js', 'ipc-benchmark.js', 'ipc-estado.js', 'ipc-comandos.js', 'ipc-hardware.js', 'ipc-jogos.js', 'ipc-limpeza.js', 'ipc-energia.js', 'ipc-rede.js', 'sensores.js', 'renderer-core.js', 'renderer-monitor.js', 'renderer-otimizacao.js', 'renderer-sistema.js', 'renderer-rede.js', 'renderer-jogos.js', 'renderer-analise.js', 'renderer-correcoes.js'];
 const uiFiles = [
   'app.js', 'icons.js', 'index.html', 'tela-inicio.js', 'tela-otimizacao.js',
-  'tela-sistema.js', 'tela-jogos-rede.js', 'tela-analise-correcoes.js'
+  'tela-sistema.js', 'tela-jogos-rede.js', 'tela-analise-correcoes.js', 'correcoes-db.js', 'tweaks-db.js',
+  'renderer-core.js', 'renderer-monitor.js', 'renderer-otimizacao.js', 'renderer-sistema.js', 'renderer-rede.js', 'renderer-jogos.js', 'renderer-analise.js', 'renderer-correcoes.js'
 ];
 const sensitivePatterns = [
   /net stop\s+\w+/i,
@@ -28,8 +29,17 @@ for (const file of files) {
   }
 }
 
-const app = fs.readFileSync('app.js', 'utf8');
-const main = fs.readFileSync('main.js', 'utf8');
+const app = [
+  fs.readFileSync('app.js', 'utf8'),
+  ...['renderer-core.js', 'renderer-monitor.js', 'renderer-otimizacao.js', 'renderer-sistema.js', 'renderer-rede.js', 'renderer-jogos.js', 'renderer-analise.js', 'renderer-correcoes.js']
+    .map(file => fs.readFileSync(file, 'utf8'))
+].join('\n');
+const mainCore = fs.readFileSync('main.js', 'utf8');
+const main = [
+  mainCore,
+  ...['ipc-context.js', 'ipc-benchmark.js', 'ipc-estado.js', 'ipc-comandos.js', 'ipc-hardware.js', 'ipc-jogos.js', 'ipc-limpeza.js', 'ipc-energia.js', 'ipc-rede.js', 'sensores.js']
+    .map(file => fs.readFileSync(file, 'utf8'))
+].join('\n');
 const index = fs.readFileSync('index.html', 'utf8');
 const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const iconContext = vm.createContext({ window: { document: { querySelectorAll: () => [] } } });
@@ -122,6 +132,22 @@ if (startupRendererSource) {
   startupStatusFilters = activeItems === 1 && activeOnly && disabledItems === 1 &&
     startupBox.innerHTML.includes('Disabled App');
 }
+const preload = fs.readFileSync('preload.js', 'utf8');
+const stateManager = fs.readFileSync('state-manager.js', 'utf8');
+function extractChannelList(source, setName) {
+  const match = source.match(new RegExp('const ' + setName + ' = new Set\\(\\[([\\s\\S]*?)\\]\\);'));
+  if (!match) return [];
+  return [...match[1].matchAll(/'([^']+)'/g)].map(entry => entry[1]);
+}
+const preloadInvokeChannels = extractChannelList(preload, 'invokeChannels');
+const preloadSendChannels = extractChannelList(preload, 'sendChannels');
+const preloadEventChannels = extractChannelList(preload, 'eventChannels');
+const mainHandleChannels = [...main.matchAll(/ipcMain\.handle\('([^']+)'/g)].map(entry => entry[1]);
+const mainOnChannels = [...main.matchAll(/ipcMain\.on\('([^']+)'/g)].map(entry => entry[1]);
+const mainEventChannels = [...main.matchAll(/sender\.send\('([^']+)'/g)].map(entry => entry[1]);
+const rendererInvokeChannels = [...(app + stateManager).matchAll(/\.invoke\(\s*'([^']+)'/g)].map(entry => entry[1]);
+const rendererSendChannels = [...(app + stateManager).matchAll(/\.send\(\s*'([^']+)'/g)].map(entry => entry[1]);
+
 const checks = {
   windowsActionReview: app.includes('openWindowsActionReview'),
   confirmationLocked: app.includes('_criticalActionRunning'),
@@ -168,18 +194,56 @@ const checks = {
   noDuplicateAppOverrides: (app.match(/async function updateAllMetricsNow\(/g) || []).length === 1 &&
     !app.includes('const _origGoPage') &&
     !app.includes('const _origUpdateMetrics') &&
-    app.includes('onchange*="setCompactMode"') &&
+    app.includes('input[data-action="setCompactMode"]') &&
     !app.includes('onchange*="compact-mode"'),
   tweaksCatalogIntegrity: (() => {
-    const tweakCtx = vm.createContext({ window: {}, iconSvg: () => '' });
-    vm.runInContext(fs.readFileSync('tela-otimizacao.js', 'utf8'), tweakCtx);
-    const db = tweakCtx.window.TweaksDB || [];
+    const db = require('./tweaks-db').TweaksDB || [];
     const ids = new Set(db.map(t => t.id));
     const onCmds = new Set(db.map(t => t.onCmd.trim()));
     return db.length > 0 &&
       ids.size === db.length &&
       onCmds.size === db.length &&
       db.every(t => t.active === false && t.onCmd && t.offCmd);
+  })(),
+  secureBridgeRenderer: main.includes("preload: path.join(__dirname, 'preload.js')") &&
+    main.includes('sandbox: true') &&
+    main.includes('contextIsolation: true') &&
+    main.includes('nodeIntegration: false') &&
+    !app.includes("require('electron')") &&
+    !stateManager.includes("require('electron')") &&
+    !app.includes('ipcRenderer') &&
+    !stateManager.includes('ipcRenderer'),
+  preloadAllowlistSync: preloadInvokeChannels.length > 0 &&
+    preloadInvokeChannels.every(channel => mainHandleChannels.includes(channel)) &&
+    rendererInvokeChannels.every(channel => preloadInvokeChannels.includes(channel)) &&
+    preloadSendChannels.every(channel => mainOnChannels.includes(channel)) &&
+    rendererSendChannels.every(channel => preloadSendChannels.includes(channel)) &&
+    mainEventChannels.every(channel => preloadEventChannels.includes(channel)),
+  preloadPackaged: packageJson.build.files.includes('preload.js'),
+  cspWithoutInlineScripts: index.includes("script-src 'self';") &&
+    !index.includes("script-src 'self' 'unsafe-inline'") &&
+    uiFiles.every(file => !/\son\w+\s*=\s*"/.test(fs.readFileSync(file, 'utf8'))),
+  catalogDataModules: main.includes("require('./tweaks-db')") &&
+    main.includes("require('./correcoes-db')") &&
+    !main.includes("require('vm')") &&
+    packageJson.build.files.includes('tweaks-db.js') &&
+    packageJson.build.files.includes('correcoes-db.js') &&
+    !fs.readFileSync('tela-otimizacao.js', 'utf8').includes('window.TweaksDB') &&
+    !fs.readFileSync('tela-analise-correcoes.js', 'utf8').includes('window.CorrecoesDB'),
+  mainProcessSplit: (() => {
+    const handlers = [...main.matchAll(/ipcMain\.handle\('([^']+)'/g)].map(entry => entry[1]);
+    return handlers.length === 54 && new Set(handlers).size === 54 && !mainCore.includes('ipcMain.handle(');
+  })(),
+  rendererSplit: (() => {
+    const exported = new Set([...app.matchAll(/window\.FelipeApp\.(\w+) = \1;/g)].map(entry => entry[1]));
+    const bootstrap = fs.readFileSync('app.js', 'utf8');
+    const actions = new Set();
+    for (const file of uiFiles) {
+      for (const entry of fs.readFileSync(file, 'utf8').matchAll(/data-action="([^"]+)"/g)) actions.add(entry[1]);
+    }
+    return exported.size >= 150 && bootstrap.split('\n').length <= 15 && !bootstrap.includes('ipc.invoke') &&
+      packageJson.build.files.includes('renderer-*.js') &&
+      [...actions].every(action => action.includes('.') || exported.has(action));
   })()
 };
 

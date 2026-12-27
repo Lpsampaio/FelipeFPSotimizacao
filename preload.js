@@ -1,12 +1,16 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+// Ponte segura entre renderer e processo principal.
+// SOMENTE os canais abaixo podem ser invocados pelo renderer.
+// A lista e validada contra main.js e os usos no renderer em test-safety-audit.js.
+
 const invokeChannels = new Set([
-  'apply-tweak',
   'apply-live-boost',
+  'clean-target',
   'clear-operation-history',
   'clear-tweak-backups',
-  'clean-target',
-  'create-tweak-backup',
+  'ensure-initial-tweak-backup',
+  'exec-command',
   'export-app-preferences',
   'get-app-state',
   'get-apps',
@@ -17,7 +21,6 @@ const invokeChannels = new Set([
   'get-dns-backup',
   'get-elevation-status',
   'get-events',
-  'get-game-state',
   'get-hardware',
   'get-initial-tweak-backup',
   'get-installed-games',
@@ -30,7 +33,6 @@ const invokeChannels = new Set([
   'get-services',
   'get-startup',
   'get-tweak-backups',
-  'get-tweak-statuses',
   'import-app-preferences',
   'import-pow-plan',
   'launch-installed-game',
@@ -42,11 +44,6 @@ const invokeChannels = new Set([
   'record-operation',
   'reset-app-preferences',
   'restore-network-dns',
-  'restore-tweak-backup',
-  'restore-tweak-snapshots',
-  'rollback-oneclick',
-  'run-approved-action',
-  'run-correction',
   'run-real-benchmark',
   'save-app-preferences',
   'save-correction-history',
@@ -55,11 +52,12 @@ const invokeChannels = new Set([
   'save-hardware-state',
   'save-hosts',
   'save-oneclick-state',
+  'save-tweak-backup',
+  'save-tweak-states',
   'scan-cleanup',
   'set-network-dns',
   'set-scheduled-task',
   'set-startup-app-enabled',
-  'ensure-initial-tweak-backup'
 ]);
 const sendChannels = new Set(['open-location', 'win-close', 'win-max', 'win-min']);
 const eventChannels = new Set(['benchmark-progress']);

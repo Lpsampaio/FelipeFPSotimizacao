@@ -5,7 +5,8 @@
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win portable",
-    "check": "node --check app.js && node --check main.js && node --check state-manager.js && node --check icons.js && node --check benchmark-utils.js && node --check test-safety-audit.js && node --check tela-inicio.js && node --check tela-otimizacao.js && node --check tela-sistema.js && node --check tela-jogos-rede.js && node --check tela-analise-correcoes.js",
+    "check": "node --check app.js && node --check main.js && node --check preload.js && node --check state-manager.js && node --check icons.js && node --check benchmark-utils.js && node --check tweaks-db.js && node --check correcoes-db.js && node --check ipc-context.js && node --check ipc-estado.js && node --check ipc-comandos.js && node --check ipc-benchmark.js && node --check ipc-hardware.js && node --check ipc-jogos.js && node --check ipc-limpeza.js && node --check ipc-energia.js && node --check ipc-rede.js && node --check sensores.js && node --check renderer-core.js && node --check renderer-monitor.js && node --check renderer-otimizacao.js && node --check renderer-sistema.js && node --check renderer-rede.js && node --check renderer-jogos.js && node --check renderer-analise.js && node --check renderer-correcoes.js && node --check test-safety-audit.js && node --check eslint.config.js && node --check tela-inicio.js && node --check tela-otimizacao.js && node --check tela-sistema.js && node --check tela-jogos-rede.js && node --check tela-analise-correcoes.js",
+    "lint": "eslint .",
     "check:json": "node -e \"JSON.parse(require('fs').readFileSync('package.json','utf8')); console.log('package.json válido')\"",
     "test:safety": "node test-safety-audit.js",
     "test": "npm run check && npm run check:json && npm run test:safety",
@@ -18,12 +19,18 @@
     "files": [
       "app.js",
       "benchmark-utils.js",
+      "correcoes-db.js",
       "icon.ico",
       "icons.js",
       "index.html",
+      "ipc-*.js",
+      "sensores.js",
       "main.js",
+      "preload.js",
+      "renderer-*.js",
       "state-manager.js",
       "style.css",
+      "tweaks-db.js",
       "tela-*.js"
     ],
     "win": {
@@ -34,11 +41,7 @@
   },
   "devDependencies": {
     "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "eslint": "^10.17.0"
   }
 }
-
-
-
-
-

@@ -1,0 +1,76 @@
+name: Smoke test (Electron/Windows)
+
+# Disparo manual: sobe o app Electron real num runner Windows, expoe a
+# porta de debug (CDP) e roda smoke-test.js contra a interface carregada
+# (titulo, catalogos, data-action, IPCs reais e navegacao).
+
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke-electron:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias e o binario do Electron
+        shell: pwsh
+        run: |
+          npm ci --ignore-scripts
+          node node_modules/electron/install.js
+          & .\node_modules\electron\dist\electron.exe --version
+          node --check smoke-test.js
+
+      - name: Abrir o FelipeFPS com remote debugging
+        shell: pwsh
+        run: |
+          $exe = '.\node_modules\electron\dist\electron.exe'
+          $process = Start-Process $exe -ArgumentList '--remote-debugging-port=9222', '--disable-gpu', '--enable-logging=stderr', '.' -PassThru -RedirectStandardOutput smoke-out.log -RedirectStandardError smoke-err.log
+          $process.Id | Set-Content smoke.pid
+          $deadline = (Get-Date).AddSeconds(90)
+          $cdpReady = $false
+          while ((Get-Date) -lt $deadline) {
+            if ($process.HasExited) { break }
+            try {
+              $response = Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:9222/json/list' -TimeoutSec 3
+              if ($response.StatusCode -eq 200) { $cdpReady = $true; break }
+            } catch {}
+            Start-Sleep -Seconds 3
+          }
+          if ($process.HasExited) {
+            Get-Content smoke-err.log -ErrorAction SilentlyContinue
+            throw "Electron encerrou cedo (codigo $($process.ExitCode))"
+          }
+          if (-not $cdpReady) {
+            throw 'CDP nao respondeu dentro de 90s'
+          }
+          Write-Host "CDP disponivel (PID $($process.Id))"
+
+      - name: Rodar verificacoes na interface real
+        run: node smoke-test.js
+
+      - name: Encerrar o app e mostrar logs
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path smoke.pid) {
+            $appPid = Get-Content smoke.pid
+            Stop-Process -Id $appPid -Force -ErrorAction SilentlyContinue
+          }
+          taskkill /F /IM electron.exe /T 2>$null | Out-Null
+          Write-Host '--- smoke-err.log (ultimas 60 linhas) ---'
+          Get-Content smoke-err.log -Tail 60 -ErrorAction SilentlyContinue
+
+      - name: Enviar logs em falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-electron-logs
+          path: |
+            smoke-out.log
+            smoke-err.log

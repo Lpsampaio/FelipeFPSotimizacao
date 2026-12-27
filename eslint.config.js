@@ -27,6 +27,7 @@ const nodeGlobals = {
   setImmediate: 'readonly',
   clearImmediate: 'readonly',
   URL: 'readonly',
+  WebSocket: 'readonly',
   TextEncoder: 'readonly',
   TextDecoder: 'readonly',
   fetch: 'readonly',
@@ -141,7 +142,7 @@ module.exports = [
     ignores: ['node_modules/**', 'dist/**']
   },
   {
-    files: ['main.js', 'preload.js', 'benchmark-utils.js', 'test-safety-audit.js', 'eslint.config.js', 'ipc-*.js', 'sensores.js'],
+    files: ['main.js', 'preload.js', 'benchmark-utils.js', 'test-safety-audit.js', 'eslint.config.js', 'ipc-*.js', 'sensores.js', 'smoke-test.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'commonjs',

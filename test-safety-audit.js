@@ -184,7 +184,7 @@ const checks = {
   noDuplicateAppOverrides: (app.match(/async function updateAllMetricsNow\(/g) || []).length === 1 &&
     !app.includes('const _origGoPage') &&
     !app.includes('const _origUpdateMetrics') &&
-    app.includes('onchange*="setCompactMode"') &&
+    app.includes('input[data-action="setCompactMode"]') &&
     !app.includes('onchange*="compact-mode"'),
   tweaksCatalogIntegrity: (() => {
     const tweakCtx = vm.createContext({ window: {}, iconSvg: () => '' });
@@ -211,7 +211,10 @@ const checks = {
     preloadSendChannels.every(channel => mainOnChannels.includes(channel)) &&
     rendererSendChannels.every(channel => preloadSendChannels.includes(channel)) &&
     mainEventChannels.every(channel => preloadEventChannels.includes(channel)),
-  preloadPackaged: packageJson.build.files.includes('preload.js')
+  preloadPackaged: packageJson.build.files.includes('preload.js'),
+  cspWithoutInlineScripts: index.includes("script-src 'self';") &&
+    !index.includes("script-src 'self' 'unsafe-inline'") &&
+    uiFiles.every(file => !/\son\w+\s*=\s*"/.test(fs.readFileSync(file, 'utf8')))
 };
 
 console.log(JSON.stringify(checks, null, 2));

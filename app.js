@@ -4,6 +4,85 @@ if (!ipc) {
 }
 
 
+
+// Delegacao de eventos: elementos declaram data-action (o nome da funcao global),
+// data-action-event (click por padrao) e data-arg0..N (argumentos).
+// Tokens suportados nos args: __this__, __this_value__, __this_checked__,
+// @bool:, @num:, @byId:, @byIdValue:, @win:, @winOr:prop:padrao e
+// @closestDataset:seletor:propriedade. Isso substitui os handlers inline
+// (onclick/onchange/oninput/ontoggle) e permite CSP sem 'unsafe-inline'.
+function decodeActionArg(raw, element) {
+  if (raw === '__this__') return element;
+  if (raw === '__this_value__') return element.value;
+  if (raw === '__this_checked__') return element.checked;
+  if (raw.startsWith('@bool:')) return raw.slice(6) === 'true';
+  if (raw.startsWith('@num:')) return Number(raw.slice(5));
+  if (raw.startsWith('@byIdValue:')) {
+    const target = document.getElementById(raw.slice(11));
+    return target ? target.value : '';
+  }
+  if (raw.startsWith('@byId:')) return document.getElementById(raw.slice(6));
+  if (raw.startsWith('@winOr:')) {
+    const rest = raw.slice(7);
+    const separator = rest.indexOf(':');
+    if (separator === -1) return window[rest];
+    return window[rest.slice(0, separator)] || rest.slice(separator + 1);
+  }
+  if (raw.startsWith('@win:')) return window[raw.slice(5)];
+  if (raw.startsWith('@closestDataset:')) {
+    const rest = raw.slice(16);
+    const separator = rest.indexOf(':');
+    const holder = element.closest(rest.slice(0, separator));
+    return holder ? holder.dataset[rest.slice(separator + 1)] : undefined;
+  }
+  return raw;
+}
+
+function resolveActionFunction(action) {
+  return action.split('.').reduce((target, key) => (target ? target[key] : undefined), window);
+}
+
+function dispatchDelegatedAction(element) {
+  const fn = resolveActionFunction(element.dataset.action);
+  if (typeof fn !== 'function') {
+    console.error('Ação não encontrada:', element.dataset.action);
+    return;
+  }
+  const args = [];
+  for (let index = 0; element.dataset['arg' + index] !== undefined; index++) {
+    args.push(decodeActionArg(element.dataset['arg' + index], element));
+  }
+  fn(...args);
+}
+
+function handleDelegatedAction(event) {
+  let element = event.target && event.target.closest ? event.target.closest('[data-action]') : null;
+  while (element) {
+    const expectedEvent = element.dataset.actionEvent || 'click';
+    if (expectedEvent === event.type) dispatchDelegatedAction(element);
+    element = element.parentElement ? element.parentElement.closest('[data-action]') : null;
+  }
+}
+
+document.addEventListener('click', handleDelegatedAction);
+document.addEventListener('change', handleDelegatedAction);
+document.addEventListener('input', handleDelegatedAction);
+document.addEventListener('toggle', handleDelegatedAction, true);
+
+function togglePanelById(id) {
+  const panel = document.getElementById(id);
+  if (panel) panel.classList.toggle('open');
+}
+
+function refreshDiagnosticsIfOpen(details) {
+  if (details && details.open) refreshSystemDiagnostics();
+}
+
+function refreshBackupsAndRestorePoints() {
+  loadTweakBackups();
+  loadRestorePoints();
+}
+
 async function initializeAppState() {
   await window.AppStateManager.initialize(ipc);
   const state = window.AppStateManager.state;
@@ -43,9 +122,9 @@ async function initializeAppState() {
 }
 
 function syncConfigControls(preferences) {
-  const glass = document.querySelector('select[onchange="setGlassOpacity(this.value)"]');
-  const nav = document.querySelector('select[onchange="setNavPosition(this.value)"]');
-  const compact = document.querySelector('input[onchange*="setCompactMode"]');
+  const glass = document.querySelector('select[data-action="setGlassOpacity"]');
+  const nav = document.querySelector('select[data-action="setNavPosition"]');
+  const compact = document.querySelector('input[data-action="setCompactMode"]');
   if (glass) glass.value = preferences.glassOpacity || '0.84';
   if (nav) nav.value = preferences.navPosition || 'top';
   if (compact) compact.checked = Boolean(preferences.compactMode);
@@ -201,9 +280,9 @@ function openAppStateFolder() {
 
 function openResetPreferencesReview() {
   openModal(
-    '<div class="section-header"><div><h3>Restaurar padrões do aplicativo</h3><p style="font-size:12px;color:var(--text-muted)">Apenas preferências visuais serão restauradas.</p></div><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<div class="section-header"><div><h3>Restaurar padrões do aplicativo</h3><p style="font-size:12px;color:var(--text-muted)">Apenas preferências visuais serão restauradas.</p></div><button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div class="glass-card"><p style="font-size:12px;color:var(--text-muted);line-height:1.5;">Serão restaurados transparência, posição da navegação, densidade compacta e última página. Ajustes do Windows, jogos, histórico e benchmarks não serão apagados.</p></div>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" onclick="closeModal()">Cancelar</button><button class="btn-neon" onclick="confirmResetPreferences()">Restaurar padrões</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" data-action="closeModal">Cancelar</button><button class="btn-neon" data-action="confirmResetPreferences">Restaurar padrões</button></div>'
   );
 }
 
@@ -446,7 +525,7 @@ function renderOptSub(sub) {
       '</div>' +
       '<div class="oneclick-hero">' +
         '<div class="oneclick-orb-card">' +
-          '<button class="oneclick-orb" onclick="openOneClickReview()" aria-label="Otimizar agora">' +
+          '<button class="oneclick-orb" data-action="openOneClickReview" aria-label="Otimizar agora">' +
             '<span class="oneclick-orb-icon">' + iconSvg('rocket') + '</span>' +
             '<span>Otimizar agora</span>' +
           '</button>' +
@@ -472,10 +551,10 @@ function renderOptSub(sub) {
       '</div>' +
       '<div class="oneclick-result-card">' +
         '<div><h4>Última otimização: <span id="oneClickLastDate">Nenhuma execução registrada</span></h4><p id="oneClickLastSummary">Conclua uma execução para ver o relatório de ajustes aplicados.</p></div>' +
-        '<button class="btn-glass" onclick="restoreAllDefaults()">Desfazer ajustes</button>' +
+        '<button class="btn-glass" data-action="restoreAllDefaults">Desfazer ajustes</button>' +
       '</div>' +
-      '<div class="oneclick-disclosure"><button onclick="toggleOneClickDetails(this)">Ver alterações da última execução <span>⌃</span></button><div id="oneClickDetails">' + catalogActiveCount + '/' + catalog.length + ' ajustes marcados como ativos no catálogo local. O 1-Click usa somente ' + safeTweaks.length + ' ajustes seguros e a limpeza selecionada.</div></div>' +
-      '<div class="oneclick-disclosure"><button onclick="toggleOneClickDetails(this)">Entenda os ajustes e a recuperação <span>⌄</span></button><div id="oneClickRecovery" style="display:none;">A revisão mostra os impactos e permite cancelar antes da aplicação.</div></div>';
+      '<div class="oneclick-disclosure"><button data-action="toggleOneClickDetails" data-arg0="__this__">Ver alterações da última execução <span>⌃</span></button><div id="oneClickDetails">' + catalogActiveCount + '/' + catalog.length + ' ajustes marcados como ativos no catálogo local. O 1-Click usa somente ' + safeTweaks.length + ' ajustes seguros e a limpeza selecionada.</div></div>' +
+      '<div class="oneclick-disclosure"><button data-action="toggleOneClickDetails" data-arg0="__this__">Entenda os ajustes e a recuperação <span>⌄</span></button><div id="oneClickRecovery" style="display:none;">A revisão mostra os impactos e permite cancelar antes da aplicação.</div></div>';
     const lastReport = window.AppStateManager?.state?.oneClick;
     if (lastReport?.appliedAt) {
       const dateEl = document.getElementById('oneClickLastDate');
@@ -506,10 +585,10 @@ function renderTweaksList(box, filterCat = 'todos', search = '') {
 
   let html = '<div class="section-header">' +
     '<div><h2>Ajustes do Windows (' + list.length + ')</h2><p style="font-size:12px;color:var(--text-muted)">Escolha o que quer usar no seu PC.</p></div>' +
-    '<button class="btn-glass" onclick="restoreAllDefaults()">Restaurar padrão</button></div>';
+    '<button class="btn-glass" data-action="restoreAllDefaults">Restaurar padrão</button></div>';
 
-  html += '<div class="toolbar"><input id="tweaksSearchInput" class="search-input" placeholder="Buscar ajustes..." value="' + escapeBackupText(search) + '" oninput="renderTweaksList(document.getElementById(\'optSubContainer\'), window._tweaksFilterCat || \'todos\', this.value)" />';
-  html += cats.map(c => '<button class="pill ' + (filterCat === c ? 'active' : '') + '" onclick="renderTweaksList(document.getElementById(\'optSubContainer\'), \'' + c + '\', window._tweaksSearch || \'\')">' + c.toUpperCase() + '</button>').join('');
+  html += '<div class="toolbar"><input id="tweaksSearchInput" class="search-input" placeholder="Buscar ajustes..." value="' + escapeBackupText(search) + '" data-action="renderTweaksList" data-action-event="input" data-arg0="@byId:optSubContainer" data-arg1="@winOr:_tweaksFilterCat:todos" data-arg2="__this_value__" />';
+  html += cats.map(c => '<button class="pill ' + (filterCat === c ? 'active' : '') + '" data-action="renderTweaksList" data-arg0="@byId:optSubContainer" data-arg1="' + escapeBackupText(c) + '" data-arg2="@winOr:_tweaksSearch:">' + c.toUpperCase() + '</button>').join('');
   html += '</div>';
 
   html += list.map(t =>
@@ -517,10 +596,10 @@ function renderTweaksList(box, filterCat = 'todos', search = '') {
       '<div class="item-info" style="flex:1;">' +
         '<h4>' + escapeBackupText(t.title) + '</h4><p>' + escapeBackupText(t.desc) + '</p>' +
         '<div style="font-size:10.5px;color:var(--text-muted);margin-top:5px;">Compatível: Windows 10 / 11 • ' + escapeBackupText(t.risk || 'Reversível') + '</div>' +
-        '<button class="details-toggle" onclick="document.getElementById(\'det-' + t.id + '\').classList.toggle(\'open\')">Detalhes ▾</button>' +
+        '<button class="details-toggle" data-action="togglePanelById" data-arg0="det-' + t.id + '">Detalhes ▾</button>' +
         '<div class="details-box" id="det-' + t.id + '"><strong>Impacto:</strong> ' + escapeBackupText(t.impact) + '<br/><strong>Atenção:</strong> ' + escapeBackupText(t.warn) + '</div>' +
       '</div>' +
-      '<label class="switch"><input type="checkbox" ' + (t.active ? 'checked' : '') + ' onchange="toggleTweak(\'' + t.id + '\', this.checked)"><span class="slider"></span></label>' +
+      '<label class="switch"><input type="checkbox" ' + (t.active ? 'checked' : '') + ' data-action="toggleTweak" data-action-event="change" data-arg0="' + t.id + '" data-arg1="__this_checked__"><span class="slider"></span></label>' +
     '</div>'
   ).join('');
 
@@ -544,20 +623,20 @@ function renderPrivacyList(box, subCat = 'todas', stateFilter = 'todos') {
 
   let html = '<div class="section-header"><div><h2>Privacidade (' + filtered.length + ')</h2><p style="font-size:12px;color:var(--text-muted)">Escolha o que o Windows pode coletar.</p></div></div>';
   html += '<div class="toolbar">';
-  html += '<select class="select-dark" onchange="renderPrivacyList(document.getElementById(\'optSubContainer\'), this.value, window._privacyStateFilter || \'todos\')">';
+  html += '<select class="select-dark" data-action="renderPrivacyList" data-action-event="change" data-arg0="@byId:optSubContainer" data-arg1="__this_value__" data-arg2="@winOr:_privacyStateFilter:todos">';
   html += '<option value="todas"' + (subCat === 'todas' ? ' selected' : '') + '>Todas as categorias</option>';
   html += '<option value="Dados de uso"' + (subCat === 'Dados de uso' ? ' selected' : '') + '>Dados de uso</option>';
   html += '<option value="Anúncios e sugestões"' + (subCat === 'Anúncios e sugestões' ? ' selected' : '') + '>Anúncios e sugestões</option>';
   html += '<option value="Pesquisa"' + (subCat === 'Pesquisa' ? ' selected' : '') + '>Pesquisa</option>';
   html += '<option value="Voz e digitação"' + (subCat === 'Voz e digitação' ? ' selected' : '') + '>Voz e digitação</option></select>';
-  html += '<select class="select-dark" onchange="renderPrivacyList(document.getElementById(\'optSubContainer\'), window._privacySubCat || \'todas\', this.value)">';
+  html += '<select class="select-dark" data-action="renderPrivacyList" data-action-event="change" data-arg0="@byId:optSubContainer" data-arg1="@winOr:_privacySubCat:todas" data-arg2="__this_value__">';
   html += '<option value="todos"' + (stateFilter === 'todos' ? ' selected' : '') + '>Todos os estados</option>';
   html += '<option value="ativos"' + (stateFilter === 'ativos' ? ' selected' : '') + '>Ativados</option>';
   html += '<option value="inativos"' + (stateFilter === 'inativos' ? ' selected' : '') + '>Para ativar</option></select></div>';
 
   html += filtered.map(t =>
     '<div class="item-row"><div class="item-info" style="flex:1;"><h4>' + escapeBackupText(t.title) + '</h4><p>' + escapeBackupText(t.desc) + '</p></div>' +
-    '<label class="switch"><input type="checkbox" ' + (t.active ? 'checked' : '') + ' onchange="toggleTweak(\'' + t.id + '\', this.checked)"><span class="slider"></span></label></div>'
+    '<label class="switch"><input type="checkbox" ' + (t.active ? 'checked' : '') + ' data-action="toggleTweak" data-action-event="change" data-arg0="' + t.id + '" data-arg1="__this_checked__"><span class="slider"></span></label></div>'
   ).join('');
 
   box.innerHTML = html;
@@ -582,14 +661,14 @@ async function toggleTweak(id, state) {
 
 function openTweakReview(tw, state) {
   openModal(
-    '<div class="section-header"><div><h3>' + (state ? 'Aplicar ajuste' : 'Restaurar ajuste') + '</h3><p style="font-size:12px;color:var(--text-muted)">Revise o impacto antes de continuar.</p></div><button class="win-btn" onclick="cancelTweakReview(\'' + tw.id + '\')">✕</button></div>' +
+    '<div class="section-header"><div><h3>' + (state ? 'Aplicar ajuste' : 'Restaurar ajuste') + '</h3><p style="font-size:12px;color:var(--text-muted)">Revise o impacto antes de continuar.</p></div><button class="win-btn" data-action="cancelTweakReview" data-arg0="' + tw.id + '">✕</button></div>' +
     '<div class="glass-card" style="margin-bottom:10px;"><h4 style="margin-bottom:5px;">' + escapeBackupText(tw.title) + '</h4><p style="font-size:12px;color:var(--text-muted);">' + escapeBackupText(tw.desc) + '</p></div>' +
     '<div class="item-row"><div class="item-info"><h4>Impacto esperado</h4><p>' + escapeBackupText(tw.impact || 'Pode variar conforme o hardware e o Windows.') + '</p></div></div>' +
     '<div class="item-row"><div class="item-info"><h4>Atenção</h4><p>' + escapeBackupText(tw.warn || 'Este ajuste é reversível quando o comando de restauração estiver disponível.') + '</p></div></div>' +
     '<div class="item-row"><div class="item-info"><h4>Compatibilidade</h4><p>Windows 10 / 11 • Estado anterior será salvo</p></div></div>' +
     '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">' +
-      '<button class="btn-glass" onclick="cancelTweakReview(\'' + tw.id + '\')">Cancelar</button>' +
-      '<button class="btn-neon" onclick="confirmTweak(\'' + tw.id + '\',' + state + ')">' + (state ? 'Confirmar aplicação' : 'Confirmar restauração') + '</button>' +
+      '<button class="btn-glass" data-action="cancelTweakReview" data-arg0="' + tw.id + '">Cancelar</button>' +
+      '<button class="btn-neon" data-action="confirmTweak" data-arg0="' + tw.id + '" data-arg1="@bool:' + state + '">' + (state ? 'Confirmar aplicação' : 'Confirmar restauração') + '</button>' +
     '</div>'
   );
 }
@@ -721,15 +800,15 @@ function openOneClickReview() {
   }).join('');
 
   openModal(
-    '<div class="section-header"><div><h3>Revisar Otimização 1-Click</h3><p style="font-size:12px;color:var(--text-muted);">Confirme apenas as ações desejadas.</p></div><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<div class="section-header"><div><h3>Revisar Otimização 1-Click</h3><p style="font-size:12px;color:var(--text-muted);">Confirme apenas as ações desejadas.</p></div><button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div class="glass-card"><strong>Aplicar ajustes:</strong><ul style="padding-left:18px;font-size:12px;margin-top:8px;">' +
     (names || '<li>Nenhum ajuste selecionado</li>') +
     '</ul></div>' +
     '<div class="item-row"><div class="item-info"><h4>Ponto de restauração</h4><p>' + (restore ? 'Será solicitado antes da execução.' : 'Não será criado.') + '</p></div></div>' +
     '<div class="item-row"><div class="item-info"><h4>Limpeza segura</h4><p>' + (cleanup ? 'Temporários e cache de navegadores.' : 'Não será executada.') + '</p></div></div>' +
     '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">' +
-      '<button class="btn-glass" onclick="closeModal()">Cancelar</button>' +
-      '<button class="btn-neon" onclick="applyAllOneClick()" ' + (selected.length === 0 && !cleanup ? 'disabled' : '') + '>Confirmar e aplicar</button>' +
+      '<button class="btn-glass" data-action="closeModal">Cancelar</button>' +
+      '<button class="btn-neon" data-action="applyAllOneClick" ' + (selected.length === 0 && !cleanup ? 'disabled' : '') + '>Confirmar e aplicar</button>' +
     '</div>'
   );
 }
@@ -748,11 +827,11 @@ function renderOneClickReport(report) {
   }
 
   openModal(
-    '<div class="section-header"><div><h3>Relatório 1-Click</h3><p style="font-size:12px;color:var(--text-muted)">Executado em ' + new Date(report.appliedAt).toLocaleString('pt-BR') + '</p></div><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<div class="section-header"><div><h3>Relatório 1-Click</h3><p style="font-size:12px;color:var(--text-muted)">Executado em ' + new Date(report.appliedAt).toLocaleString('pt-BR') + '</p></div><button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div style="max-height:360px;overflow-y:auto;">' + (rows || '<p style="color:var(--text-muted)">Nenhuma ação executada.</p>') + '</div>' +
     '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">' +
-      '<button class="btn-glass" onclick="rollbackOneClick()">Reverter ajustes desta execução</button>' +
-      '<button class="btn-neon" onclick="closeModal()">Concluir</button>' +
+      '<button class="btn-glass" data-action="rollbackOneClick">Reverter ajustes desta execução</button>' +
+      '<button class="btn-neon" data-action="closeModal">Concluir</button>' +
     '</div>'
   );
 }
@@ -787,9 +866,9 @@ async function rollbackOneClick() {
 
 async function restoreAllDefaults() {
   openModal(
-    '<div class="section-header"><div><h3>Restaurar ajustes do Windows</h3><p style="font-size:12px;color:var(--text-muted)">Esta ação reverte todos os ajustes conhecidos pelo aplicativo.</p></div><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<div class="section-header"><div><h3>Restaurar ajustes do Windows</h3><p style="font-size:12px;color:var(--text-muted)">Esta ação reverte todos os ajustes conhecidos pelo aplicativo.</p></div><button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:12px 0;">Os comandos de restauração serão aplicados aos ajustes disponíveis no catálogo.</p>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" onclick="closeModal()">Cancelar</button><button class="btn-neon" onclick="confirmRestoreAllDefaults()">Confirmar restauração</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" data-action="closeModal">Cancelar</button><button class="btn-neon" data-action="confirmRestoreAllDefaults">Confirmar restauração</button></div>'
   );
 }
 
@@ -835,7 +914,7 @@ function updateOptPercentage() {
 function syncGameTweakCheckboxes() {
   for (const tweakId of ['game-mode', 'game-dvr']) {
     const tweak = (window.TweaksDB || []).find(t => t.id === tweakId);
-    const checkbox = document.querySelector('input[onchange*="openGameTweakReview(\'' + tweakId + '\'"]');
+    const checkbox = document.querySelector('input[data-action="openGameTweakReview"][data-arg0="' + tweakId + '"]');
     if (tweak && checkbox) checkbox.checked = Boolean(tweak.active);
   }
 }
@@ -855,11 +934,11 @@ async function renderSystemSub(box, sub) {
     const plans = await ipc.invoke('get-power-plans');
     window._powerPlansCache = Array.isArray(plans) ? plans : [];
     let html = '<div class="section-header"><div><h2>Energia</h2><p style="font-size:12px;color:var(--text-muted)">Gerencie planos de energia e desempenho.</p></div>';
-    html += '<div style="display:flex;gap:8px;"><button class="btn-glass" onclick="importPowPlan()">' + iconSvg('folder') + ' Importar .pow</button>';
-    html += '<button class="btn-neon" onclick="addUltimatePlan()">+ Adicionar plano</button></div></div><div style="margin-top:14px;">';
+    html += '<div style="display:flex;gap:8px;"><button class="btn-glass" data-action="importPowPlan">' + iconSvg('folder') + ' Importar .pow</button>';
+    html += '<button class="btn-neon" data-action="addUltimatePlan">+ Adicionar plano</button></div></div><div style="margin-top:14px;">';
     html += window._powerPlansCache.map((p, idx) =>
       '<div class="item-row"><div class="item-info"><h4>' + escapeBackupText(p.name) + '</h4><p>GUID: ' + escapeBackupText(p.guid) + '</p></div>' +
-      '<button class="' + (p.active ? 'btn-neon' : 'btn-glass') + '" onclick="activatePowerPlanByIndex(' + idx + ')">' + (p.active ? 'Em uso' : 'Usar plano') + '</button></div>'
+      '<button class="' + (p.active ? 'btn-neon' : 'btn-glass') + '" data-action="activatePowerPlanByIndex" data-arg0=" + idx + ">' + (p.active ? 'Em uso' : 'Usar plano') + '</button></div>'
     ).join('');
     html += '</div>';
     box.innerHTML = html;
@@ -918,10 +997,10 @@ function renderInstalledApps(box = document.getElementById('optSubContainer')) {
     '<p style="font-size:12px;color:var(--text-muted)">Programas desktop e aplicativos da Microsoft Store presentes neste usuário ou sistema.</p></div></div>' +
     '<div class="toolbar">' +
     '<input id="installedAppsSearch" class="search-input" placeholder="Buscar aplicativos..." value="' +
-    escapeBackupText(window._installedAppsSearch || '') + '" oninput="filterInstalledApps(this.value)" />' +
-    '<button class="pill ' + (filter === 'todos' ? 'active' : '') + '" onclick="setInstalledAppsFilter(\'todos\')">TODOS</button>' +
-    '<button class="pill ' + (filter === 'desktop' ? 'active' : '') + '" onclick="setInstalledAppsFilter(\'desktop\')">DESKTOP</button>' +
-    '<button class="pill ' + (filter === 'store' ? 'active' : '') + '" onclick="setInstalledAppsFilter(\'store\')">MICROSOFT STORE</button>' +
+    escapeBackupText(window._installedAppsSearch || '') + '" data-action="filterInstalledApps" data-action-event="input" data-arg0="__this_value__" />' +
+    '<button class="pill ' + (filter === 'todos' ? 'active' : '') + '" data-action="setInstalledAppsFilter" data-arg0="todos">TODOS</button>' +
+    '<button class="pill ' + (filter === 'desktop' ? 'active' : '') + '" data-action="setInstalledAppsFilter" data-arg0="desktop">DESKTOP</button>' +
+    '<button class="pill ' + (filter === 'store' ? 'active' : '') + '" data-action="setInstalledAppsFilter" data-arg0="store">MICROSOFT STORE</button>' +
     '</div>' +
     (filtered.length ? filtered.map((app, index) => {
       const sourceIndex = apps.indexOf(app);
@@ -934,7 +1013,7 @@ function renderInstalledApps(box = document.getElementById('optSubContainer')) {
         '<div class="item-info" style="flex:1;"><h4>' + name + '</h4>' +
         '<p>' + kindLabel + ' • ' + publisher + ' • ' + version + '</p></div>' +
         '<button class="btn-glass" ' + (removeEnabled ? '' : 'disabled ') +
-        'onclick="openInstalledAppRemovalReview(' + sourceIndex + ')">Remover</button></div>';
+        'data-action="openInstalledAppRemovalReview" data-arg0=" + sourceIndex + ">Remover</button></div>';
     }).join('') : '<div class="item-row"><div class="item-info"><h4>Nenhum aplicativo encontrado</h4><p>Tente outra busca ou categoria.</p></div></div>');
 
   box.innerHTML = html;
@@ -980,18 +1059,18 @@ async function loadScheduledTasks(box = document.getElementById('optSubContainer
     console.error('Falha ao consultar tarefas agendadas:', error);
     box.innerHTML = '<div class="scheduled-tasks-message scheduled-tasks-error"><strong>Falha ao carregar tarefas.</strong><p>' +
       escapeScheduledTaskHtml(error?.message || 'Não foi possível consultar o Agendador de Tarefas.') +
-      '</p><button class="btn-glass" onclick="refreshScheduledTasks()">Tentar novamente</button></div>';
+      '</p><button class="btn-glass" data-action="refreshScheduledTasks">Tentar novamente</button></div>';
     return;
   }
   if (!result || !result.ok) {
     const error = result?.error || 'Não foi possível consultar o Agendador de Tarefas.';
     box.innerHTML = '<div class="scheduled-tasks-message scheduled-tasks-error"><strong>Falha ao carregar tarefas.</strong><p>' +
-      escapeScheduledTaskHtml(error) + '</p><button class="btn-glass" onclick="refreshScheduledTasks()">Tentar novamente</button></div>';
+      escapeScheduledTaskHtml(error) + '</p><button class="btn-glass" data-action="refreshScheduledTasks">Tentar novamente</button></div>';
     return;
   }
   if (!Array.isArray(result.tasks) || result.tasks.some(task => !task || typeof task.path !== 'string')) {
     box.innerHTML = '<div class="scheduled-tasks-message scheduled-tasks-error"><strong>Resposta inválida do Windows.</strong><p>Tente atualizar a lista.</p>' +
-      '<button class="btn-glass" onclick="refreshScheduledTasks()">Tentar novamente</button></div>';
+      '<button class="btn-glass" data-action="refreshScheduledTasks">Tentar novamente</button></div>';
     return;
   }
 
@@ -1040,11 +1119,11 @@ function renderScheduledTaskList(box = document.getElementById('optSubContainer'
   const escapedSearch = escapeScheduledTaskHtml(window._scheduledTaskSearch || '');
   let html = '<div class="section-header scheduled-tasks-header"><div><h2>Tarefas em segundo plano</h2>' +
     '<p>Consulte os estados reais e gerencie os grupos de tarefas do Windows.</p></div>' +
-    '<button class="btn-glass" onclick="refreshScheduledTasks()">Atualizar</button></div>';
+    '<button class="btn-glass" data-action="refreshScheduledTasks">Atualizar</button></div>';
   html += '<div class="scheduled-tasks-toolbar"><input id="scheduledTaskSearch" class="search-input" placeholder="Pesquisar tarefas..." value="' +
-    escapedSearch + '" oninput="filterScheduledTasks(this.value)" />' +
+    escapedSearch + '" data-action="filterScheduledTasks" data-action-event="input" data-arg0="__this_value__" />' +
     '<span class="scheduled-task-count">' + window._scheduledTaskRows.length + ' grupos · ' + availableCount + ' presentes</span>' +
-    '<button class="btn-glass" onclick="toggleMissingScheduledTasks()">' +
+    '<button class="btn-glass" data-action="toggleMissingScheduledTasks">' +
     (showMissing ? 'Ocultar ausentes' : 'Mostrar ausentes') +
     (!showMissing && availableCount < window._scheduledTaskRows.length ? ' (' + (window._scheduledTaskRows.length - availableCount) + ')' : '') +
     '</button></div>';
@@ -1068,12 +1147,11 @@ function renderScheduledTaskList(box = document.getElementById('optSubContainer'
       const statusText = !task.exists ? 'Ausente' : task.state === 'Running' ? 'Em execução' : task.enabled ? 'Ativada' : 'Desativada';
       const statusClass = !task.exists ? 'missing' : task.enabled ? 'enabled' : 'disabled';
       const action = task.exists
-        ? '<button class="btn-glass scheduled-task-action" onclick="reviewScheduledTaskChange(this.closest(\'.scheduled-task-item\').dataset.taskPath,' +
-          String(!task.enabled) + ')">' + (task.enabled ? 'Desativar' : 'Ativar') + '</button>'
+        ? '<button class="btn-glass scheduled-task-action" data-action="reviewScheduledTaskChange" data-arg0="@closestDataset:.scheduled-task-item:taskPath" data-arg1="@bool:' + String(!task.enabled) + '">' + (task.enabled ? 'Desativar' : 'Ativar') + '</button>'
         : '';
       const path = escapeScheduledTaskHtml(task.path);
       return '<article class="scheduled-task-item" data-task-path="' + path + '">' +
-        '<div class="scheduled-task-row"><button class="scheduled-task-expand" aria-expanded="false" onclick="toggleScheduledTaskDetails(this)">' +
+        '<div class="scheduled-task-row"><button class="scheduled-task-expand" aria-expanded="false" data-action="toggleScheduledTaskDetails" data-arg0="__this__">' +
         '<span class="scheduled-task-copy"><strong>' + escapeScheduledTaskHtml(task.name) + '</strong><span>' +
         escapeScheduledTaskHtml(task.desc) + '</span></span><span class="scheduled-task-chevron">⌄</span></button>' +
         '<span class="scheduled-task-state ' + statusClass + '">' + statusText + '</span>' + action + '</div>' +
@@ -1122,7 +1200,7 @@ function reviewScheduledTaskChange(taskPath, enabled) {
   openModal(
     '<div class="section-header"><div><h3>' + action + ' ' + escapeScheduledTaskHtml(task.name) +
     '</h3><p style="font-size:12px;color:var(--text-muted)">Revise a alteração antes de aplicá-la.</p></div>' +
-    '<button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div class="item-row"><div class="item-info"><h4>Sobre esta tarefa</h4><p>' +
     escapeScheduledTaskHtml(task.desc) + '</p></div></div>' +
     '<div class="item-row"><div class="item-info"><h4>Impacto</h4><p>' +
@@ -1131,8 +1209,8 @@ function reviewScheduledTaskChange(taskPath, enabled) {
     '</p></div></div>' +
     '<div class="item-row"><div class="item-info"><h4>Local</h4><p>' + escapeScheduledTaskHtml(task.path) +
     '</p></div></div>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" onclick="closeModal()">Cancelar</button>' +
-    '<button class="btn-neon" onclick="confirmScheduledTaskChange()">Confirmar alteração</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" data-action="closeModal">Cancelar</button>' +
+    '<button class="btn-neon" data-action="confirmScheduledTaskChange">Confirmar alteração</button></div>'
   );
 }
 
@@ -1182,23 +1260,23 @@ function renderStartupFiltered(box, tab = 'todos', search = '') {
 
   let html = '<div class="section-header"><div><h2>Inicialização (' + filtered.length + ')</h2><p style="font-size:12px;color:var(--text-muted)">Aplicativos que iniciam com o Windows. Itens sem estado compatível são exibidos apenas para consulta.</p></div>';
   html += '<div style="display:flex;gap:6px;">';
-  html += '<button class="pill ' + (tab === 'todos' ? 'active' : '') + '" onclick="renderStartupFiltered(document.getElementById(\'optSubContainer\'), \'todos\', window._startupSearch || \'\')">Todos</button>';
-  html += '<button class="pill ' + (tab === 'ativos' ? 'active' : '') + '" onclick="renderStartupFiltered(document.getElementById(\'optSubContainer\'), \'ativos\', window._startupSearch || \'\')">Ativados</button>';
-  html += '<button class="pill ' + (tab === 'desativados' ? 'active' : '') + '" onclick="renderStartupFiltered(document.getElementById(\'optSubContainer\'), \'desativados\', window._startupSearch || \'\')">Desativados</button></div></div>';
-  html += '<div class="toolbar"><input class="search-input" style="flex:1;" placeholder="Buscar aplicativo..." value="' + escapeScheduledTaskHtml(search) + '" oninput="renderStartupFiltered(document.getElementById(\'optSubContainer\'), window._startupFilter || \'todos\', this.value)" /></div>';
+  html += '<button class="pill ' + (tab === 'todos' ? 'active' : '') + '" data-action="renderStartupFiltered" data-arg0="@byId:optSubContainer" data-arg1="todos" data-arg2="@winOr:_startupSearch:">Todos</button>';
+  html += '<button class="pill ' + (tab === 'ativos' ? 'active' : '') + '" data-action="renderStartupFiltered" data-arg0="@byId:optSubContainer" data-arg1="ativos" data-arg2="@winOr:_startupSearch:">Ativados</button>';
+  html += '<button class="pill ' + (tab === 'desativados' ? 'active' : '') + '" data-action="renderStartupFiltered" data-arg0="@byId:optSubContainer" data-arg1="desativados" data-arg2="@winOr:_startupSearch:">Desativados</button></div></div>';
+  html += '<div class="toolbar"><input class="search-input" style="flex:1;" placeholder="Buscar aplicativo..." value="' + escapeScheduledTaskHtml(search) + '" data-action="renderStartupFiltered" data-action-event="input" data-arg0="@byId:optSubContainer" data-arg1="@winOr:_startupFilter:todos" data-arg2="__this_value__" /></div>';
 
   html += filtered.map(({ app, index }) => {
     const status = app.Enabled ? 'Ativado' : 'Desativado';
     return '<div class="item-row">' +
       '<div class="item-info" style="flex:1;"><h4>' + escapeScheduledTaskHtml(app.Name) + '</h4><p>' + escapeScheduledTaskHtml(app.Command) + '</p>' +
       '<div class="startup-status">' + status + (app.Location ? ' • ' + escapeScheduledTaskHtml(app.Location) : '') + '</div>' +
-      '<button class="details-toggle" onclick="document.getElementById(\'st-opt-' + index + '\').classList.toggle(\'open\')">Mais opções ▾</button>' +
+      '<button class="details-toggle" data-action="togglePanelById" data-arg0="st-opt-' + index + '">Mais opções ▾</button>' +
       '<div class="details-box" id="st-opt-' + index + '">' +
-        '<button class="btn-glass" style="padding:4px 8px;font-size:11px;margin-right:6px;" onclick="copyStartupValue(' + index + ', \'Name\')">Copiar nome</button>' +
-        '<button class="btn-glass" style="padding:4px 8px;font-size:11px;margin-right:6px;" onclick="copyStartupValue(' + index + ', \'Command\')">Copiar comando</button>' +
+        '<button class="btn-glass" style="padding:4px 8px;font-size:11px;margin-right:6px;" data-action="copyStartupValue" data-arg0=" + index + " data-arg1="Name">Copiar nome</button>' +
+        '<button class="btn-glass" style="padding:4px 8px;font-size:11px;margin-right:6px;" data-action="copyStartupValue" data-arg0=" + index + " data-arg1="Command">Copiar comando</button>' +
       '</div></div>' +
       (app.CanToggle
-        ? '<label class="switch" title="Alterar estado de inicialização"><input type="checkbox" ' + (app.Enabled ? 'checked' : '') + ' onchange="toggleStartupApp(' + index + ', this.checked)"><span class="slider"></span></label>'
+        ? '<label class="switch" title="Alterar estado de inicialização"><input type="checkbox" ' + (app.Enabled ? 'checked' : '') + ' data-action="toggleStartupApp" data-action-event="change" data-arg0=" + index + " data-arg1="__this_checked__"><span class="slider"></span></label>'
         : '<span class="startup-status" title="O Windows não expõe um controle seguro para este item">Somente leitura</span>') +
     '</div>';
   }).join('');
@@ -1236,10 +1314,10 @@ function renderServicesFiltered(box, filter = 'todos', search = '') {
 
   let html = '<div class="section-header"><div><h2>Serviços do Windows (' + filtered.length + ')</h2><p style="font-size:12px;color:var(--text-muted)">Gerencie os serviços do sistema.</p></div>';
   html += '<div style="display:flex;gap:6px;">';
-  html += '<button class="pill ' + (filter === 'todos' ? 'active' : '') + '" onclick="renderServicesFiltered(document.getElementById(\'optSubContainer\'), \'todos\', window._servicesSearch || \'\')">Todos</button>';
-  html += '<button class="pill ' + (filter === 'execucao' ? 'active' : '') + '" onclick="renderServicesFiltered(document.getElementById(\'optSubContainer\'), \'execucao\', window._servicesSearch || \'\')">Em execução</button>';
-  html += '<button class="pill ' + (filter === 'parados' ? 'active' : '') + '" onclick="renderServicesFiltered(document.getElementById(\'optSubContainer\'), \'parados\', window._servicesSearch || \'\')">Parados</button></div></div>';
-  html += '<div class="toolbar"><input id="servicesSearchInput" class="search-input" style="flex:1;" placeholder="Buscar serviço..." value="' + escapeBackupText(search) + '" oninput="renderServicesFiltered(document.getElementById(\'optSubContainer\'), window._servicesFilter || \'todos\', this.value)" /></div>';
+  html += '<button class="pill ' + (filter === 'todos' ? 'active' : '') + '" data-action="renderServicesFiltered" data-arg0="@byId:optSubContainer" data-arg1="todos" data-arg2="@winOr:_servicesSearch:">Todos</button>';
+  html += '<button class="pill ' + (filter === 'execucao' ? 'active' : '') + '" data-action="renderServicesFiltered" data-arg0="@byId:optSubContainer" data-arg1="execucao" data-arg2="@winOr:_servicesSearch:">Em execução</button>';
+  html += '<button class="pill ' + (filter === 'parados' ? 'active' : '') + '" data-action="renderServicesFiltered" data-arg0="@byId:optSubContainer" data-arg1="parados" data-arg2="@winOr:_servicesSearch:">Parados</button></div></div>';
+  html += '<div class="toolbar"><input id="servicesSearchInput" class="search-input" style="flex:1;" placeholder="Buscar serviço..." value="' + escapeBackupText(search) + '" data-action="renderServicesFiltered" data-action-event="input" data-arg0="@byId:optSubContainer" data-arg1="@winOr:_servicesFilter:todos" data-arg2="__this_value__" /></div>';
 
   html += filtered.map(({ s, sourceIndex }) => {
     const stColor = s.Status === 'Running' ? '#10b981' : '#94a3b8';
@@ -1248,12 +1326,12 @@ function renderServicesFiltered(box, filter = 'todos', search = '') {
     return '<div class="item-row">' +
       '<div class="item-info"><h4>' + escapeBackupText(s.DisplayName) + '</h4><p>' + escapeBackupText(s.Name) + ' • <strong style="color:' + stColor + '">' + stText + '</strong></p></div>' +
       '<div style="display:flex;gap:6px;">' +
-        '<select class="select-dark" onchange="openServiceStartTypeReviewByIndex(' + sourceIndex + ',this.value)">' +
+        '<select class="select-dark" data-action="openServiceStartTypeReviewByIndex" data-action-event="change" data-arg0=" + sourceIndex + " data-arg1="__this_value__">' +
           '<option value="auto"' + (s.StartType === 'Automatic' ? ' selected' : '') + '>Automático</option>' +
           '<option value="demand"' + (s.StartType === 'Manual' ? ' selected' : '') + '>Manual</option>' +
           '<option value="disabled"' + (s.StartType === 'Disabled' ? ' selected' : '') + '>Desativado</option>' +
         '</select>' +
-        '<button class="btn-glass" onclick="openServiceStateReviewByIndex(' + sourceIndex + ')">' + actBtn + '</button>' +
+        '<button class="btn-glass" data-action="openServiceStateReviewByIndex" data-arg0=" + sourceIndex + ">' + actBtn + '</button>' +
       '</div></div>';
   }).join('');
 
@@ -1274,8 +1352,8 @@ async function renderCleanupList(box, cat = 'todas') {
 
   let html = '<div class="section-header"><div><h2>Liberar espaço</h2><p style="font-size:12px;color:var(--text-muted)">Apague temporários e cache.</p></div>';
   html += '<div style="display:flex;gap:8px;align-items:center;"><span style="color:var(--purple-bright);font-weight:700;">' + totalMB + ' MB</span>';
-  html += '<button class="btn-neon" onclick="cleanAllItems(\'' + escapeBackupText(cat) + '\')">' + iconSvg('clean') + ' Limpar categoria</button></div></div>';
-  html += '<div class="toolbar"><select class="select-dark" onchange="renderCleanupList(document.getElementById(\'optSubContainer\'), this.value)">';
+  html += '<button class="btn-neon" data-action="cleanAllItems" data-arg0="' + escapeBackupText(cat) + '">' + iconSvg('clean') + ' Limpar categoria</button></div></div>';
+  html += '<div class="toolbar"><select class="select-dark" data-action="renderCleanupList" data-action-event="change" data-arg0="@byId:optSubContainer" data-arg1="__this_value__">';
   html += '<option value="todas"' + (cat === 'todas' ? ' selected' : '') + '>Todas as categorias</option>';
   html += '<option value="temporarios"' + (cat === 'temporarios' ? ' selected' : '') + '>Arquivos temporários</option>';
   html += '<option value="navegadores"' + (cat === 'navegadores' ? ' selected' : '') + '>Navegadores</option>';
@@ -1286,7 +1364,7 @@ async function renderCleanupList(box, cat = 'todas') {
   html += filtered.map(({ item: i, sourceIndex }) =>
     '<div class="item-row"><div class="item-info"><h4>' + escapeBackupText(i.name) + '</h4><p>' + escapeBackupText(i.desc) + ' (' + i.fileCount + ' arquivos)</p></div>' +
     '<div style="display:flex;align-items:center;gap:12px;"><span style="color:var(--purple-bright);font-weight:700;">' + escapeBackupText(i.sizeMB) + ' MB</span>' +
-    '<button class="btn-glass" onclick="cleanSingleByIndex(' + sourceIndex + ', \'' + escapeBackupText(cat) + '\')">Limpar</button></div></div>'
+    '<button class="btn-glass" data-action="cleanSingleByIndex" data-arg0="@num:' + sourceIndex + '" data-arg1="' + escapeBackupText(cat) + '">Limpar</button></div></div>'
   ).join('');
 
   box.innerHTML = html;
@@ -1313,12 +1391,12 @@ function openCleanupReview(paths, cat, title) {
   window._cleanupReviewPaths = unique;
   window._cleanupReviewCat = cat;
   openModal(
-    '<div class="section-header"><div><h3>' + escapeBackupText(title) + '</h3><p style="font-size:12px;color:var(--text-muted)">Ação limitada a arquivos temporários e caches conhecidos.</p></div><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<div class="section-header"><div><h3>' + escapeBackupText(title) + '</h3><p style="font-size:12px;color:var(--text-muted)">Ação limitada a arquivos temporários e caches conhecidos.</p></div><button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div class="glass-card"><strong>Pastas selecionadas:</strong><ul style="font-size:12px;margin:8px 0 0;padding-left:18px;max-height:180px;overflow-y:auto;">' +
       (unique.length ? unique.map(p => '<li style="margin:4px 0;">' + escapeBackupText(p) + '</li>').join('') : '<li>Nenhuma pasta encontrada</li>') +
     '</ul></div>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:12px 0;">Arquivos em uso podem permanecer intactos.</p>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" onclick="closeModal()">Cancelar</button><button class="btn-neon" onclick="confirmCleanup()" ' + (unique.length ? '' : 'disabled') + '>Confirmar limpeza</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" data-action="closeModal">Cancelar</button><button class="btn-neon" data-action="confirmCleanup" ' + (unique.length ? '' : 'disabled') + '>Confirmar limpeza</button></div>'
   );
 }
 
@@ -1376,12 +1454,12 @@ function openWindowsActionReview(module, title, impact, cmd, reversible, details
   }
   window._pendingWindowsAction = { module, title, impact, cmd, reversible, details };
   openModal(
-    '<div class="section-header"><div><h3>' + escapeBackupText(title) + '</h3><p style="font-size:12px;color:var(--text-muted)">Revise a ação antes de alterar o Windows.</p></div><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<div class="section-header"><div><h3>' + escapeBackupText(title) + '</h3><p style="font-size:12px;color:var(--text-muted)">Revise a ação antes de alterar o Windows.</p></div><button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div class="glass-card" style="margin-bottom:10px;"><strong>Módulo:</strong> ' + escapeBackupText(module) + '</div>' +
     '<div class="item-row"><div class="item-info"><h4>Impacto</h4><p>' + escapeBackupText(impact) + '</p></div></div>' +
     '<div class="item-row"><div class="item-info"><h4>Detalhes</h4><p>' + escapeBackupText(details || 'Nenhum detalhe adicional.') + '</p></div></div>' +
     '<div class="item-row"><div class="item-info"><h4>Reversibilidade</h4><p>' + (reversible ? 'Esta ação deverá ser revertida manualmente ou pela própria tela.' : 'Esta ação pode exigir reinstalação ou restauração.') + '</p></div></div>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" onclick="closeModal()">Cancelar</button><button class="btn-neon" onclick="confirmWindowsAction()">Confirmar alteração</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" data-action="closeModal">Cancelar</button><button class="btn-neon" data-action="confirmWindowsAction">Confirmar alteração</button></div>'
   );
 }
 
@@ -1465,13 +1543,13 @@ function toggleStartupApp(index, enable) {
   openModal(
     '<div class="section-header"><div><h3>' + (enable ? 'Ativar na inicialização' : 'Desativar na inicialização') +
     '</h3><p style="font-size:12px;color:var(--text-muted)">Revise a alteração antes de confirmar.</p></div>' +
-    '<button class="win-btn" onclick="cancelStartupAppChange()">✕</button></div>' +
+    '<button class="win-btn" data-action="cancelStartupAppChange">✕</button></div>' +
     '<div class="glass-card"><h4>' + escapeScheduledTaskHtml(app.Name) + '</h4><p style="font-size:12px;color:var(--text-muted);margin-top:5px;">' +
     (enable ? 'Este aplicativo poderá iniciar junto com o Windows.' : 'Este aplicativo deixará de iniciar automaticamente.') +
     '</p></div>' +
     '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">' +
-    '<button class="btn-glass" onclick="cancelStartupAppChange()">Cancelar</button>' +
-    '<button class="btn-neon" onclick="confirmStartupAppChange()">Confirmar alteração</button></div>'
+    '<button class="btn-glass" data-action="cancelStartupAppChange">Cancelar</button>' +
+    '<button class="btn-neon" data-action="confirmStartupAppChange">Confirmar alteração</button></div>'
   );
 }
 
@@ -1527,10 +1605,10 @@ async function freeMemory() {
 async function openMemoryReview() {
   const m = await ipc.invoke('get-metrics');
   openModal(
-    '<div class="section-header"><div><h3>Atualização de memória</h3><p style="font-size:12px;color:var(--text-muted)">A leitura será atualizada sem forçar processos ou encerramentos.</p></div><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<div class="section-header"><div><h3>Atualização de memória</h3><p style="font-size:12px;color:var(--text-muted)">A leitura será atualizada sem forçar processos ou encerramentos.</p></div><button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div class="glass-card"><div class="card-label">Uso atual da RAM</div><div class="card-val">' + m.ramPct + '%</div><div class="card-sub">' + m.ramUsedGB + ' / ' + m.ramTotalGB + ' GB</div></div>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:12px 0;line-height:1.5;">O Windows controla a memória disponível automaticamente. Esta ação atualiza os indicadores e não promete liberar uma quantidade fixa de RAM.</p>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" onclick="closeModal()">Fechar</button><button class="btn-neon" onclick="refreshMemoryMetrics()">Atualizar métricas</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" data-action="closeModal">Fechar</button><button class="btn-neon" data-action="refreshMemoryMetrics">Atualizar métricas</button></div>'
   );
 }
 
@@ -1628,8 +1706,7 @@ async function runDnsBenchmark() {
         '</p></div><div class="dns-metric"><span>Respostas</span><strong>' + result.validCount + '/' + DNS_PROBE_COUNT +
         '</strong></div><div class="dns-metric"><span>Mediana</span><strong>' + formatDnsLatency(result.median) +
         '</strong></div><div class="dns-metric"><span>Variação</span><strong>' + spread +
-        '</strong></div><button class="btn-glass" onclick="applySpecificDns(\'' + result.name + '\',\'' +
-        result.primary + '\',\'' + result.secondary + '\',' + result.validCount + ')">Aplicar</button></div>';
+        '</strong></div><button class="btn-glass" data-action="applySpecificDns" data-arg0="' + escapeBackupText(result.name) + '" data-arg1="' + escapeBackupText(result.primary) + '" data-arg2="' + escapeBackupText(result.secondary) + '" data-arg3="@num:' + result.validCount + '">Aplicar</button></div>';
     }).join('');
   } catch (error) {
     console.error('Falha no benchmark DNS:', error);
@@ -1753,15 +1830,15 @@ async function openDnsReview(name, primary, secondary, validCount) {
   openModal(
     '<div class="section-header"><div><h3>Aplicar DNS ' + escapeBackupText(provider.name) +
     '</h3><p style="font-size:12px;color:var(--text-muted)">Revise o adaptador e os dois endereços antes de confirmar.</p></div>' +
-    '<button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div class="glass-card"><div class="card-label">Adaptador</div><div class="card-val" style="font-size:16px;">' +
     escapeBackupText(info.name) + '</div></div>' +
     '<div class="item-row"><div class="item-info"><h4>DNS anterior</h4><p>' + escapeBackupText(previousDns) +
     '</p></div></div><div class="item-row"><div class="item-info"><h4>Novo DNS IPv4</h4><p>Primário: ' +
     primary + ' · Secundário: ' + secondary + '</p></div></div>' +
     '<p class="dns-review-note">' + measurementNote + ' O DNS anterior será salvo para restauração.</p>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" onclick="closeModal()">Cancelar</button>' +
-    '<button class="btn-neon" onclick="confirmDnsChange()">Confirmar e aplicar</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" data-action="closeModal">Cancelar</button>' +
+    '<button class="btn-neon" data-action="confirmDnsChange">Confirmar e aplicar</button></div>'
   );
 }
 
@@ -1837,12 +1914,12 @@ async function openRestoreDnsReview() {
   const dnsText = validDns && validDns.length ? validDns.join(', ') : 'Automático (DHCP)';
   openModal(
     '<div class="section-header"><div><h3>Restaurar DNS anterior</h3><p style="font-size:12px;color:var(--text-muted)">A restauração será feita no mesmo adaptador salvo no backup.</p></div>' +
-    '<button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div class="item-row"><div class="item-info"><h4>Configuração salva</h4><p>' + escapeBackupText(dnsText) +
     '</p></div></div><div class="item-row"><div class="item-info"><h4>Destino</h4><p>' +
     escapeBackupText(status) + '</p></div></div>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" onclick="closeModal()">Cancelar</button>' +
-    '<button class="btn-neon" onclick="confirmRestoreDns()" ' + (canRestore ? '' : 'disabled') + '>Restaurar</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" data-action="closeModal">Cancelar</button>' +
+    '<button class="btn-neon" data-action="confirmRestoreDns" ' + (canRestore ? '' : 'disabled') + '>Restaurar</button></div>'
   );
 }
 
@@ -2040,7 +2117,7 @@ async function loadInstalledGames() {
   el.innerHTML = gs.length ? gs.map(({ g, sourceIndex }) =>
     '<div class="item-row">' +
       '<div class="item-info"><h4>' + escapeBackupText(g.name) + '</h4><p>' + escapeBackupText(g.store) + (g.executable ? ' • ' + escapeBackupText(g.executable) : '') + '</p></div>' +
-      '<button class="btn-neon" onclick="launchInstalledGameByIndex(' + sourceIndex + ')">Executar</button>' +
+      '<button class="btn-neon" data-action="launchInstalledGameByIndex" data-arg0=" + sourceIndex + ">Executar</button>' +
     '</div>'
   ).join('') : '<div class="item-row"><div class="item-info"><h4>Nenhum jogo detectado</h4><p>Verifique as lojas suportadas (Steam, Epic, GOG, Riot, Ubisoft) ou use o Live Boost para jogos em execução.</p></div></div>';
 }
@@ -2143,9 +2220,9 @@ async function activateGameBoost() {
     '<li>Limpar cache DNS local (<code>ipconfig /flushdns</code>)</li>'
   ].join('');
   openModal(
-    '<div class="section-header"><div><h3>Ativar Live Boost</h3><p style="font-size:12px;color:var(--text-muted)">Revise as ações que serão aplicadas agora.</p></div><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<div class="section-header"><div><h3>Ativar Live Boost</h3><p style="font-size:12px;color:var(--text-muted)">Revise as ações que serão aplicadas agora.</p></div><button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div class="glass-card"><ul style="padding-left:18px;font-size:12px;line-height:1.6;">' + actionsList + '</ul></div>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" onclick="closeModal()">Cancelar</button><button class="btn-neon" onclick="confirmLiveBoost()">Confirmar e ativar</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" data-action="closeModal">Cancelar</button><button class="btn-neon" data-action="confirmLiveBoost">Confirmar e ativar</button></div>'
   );
 }
 
@@ -2532,12 +2609,12 @@ async function openHostsEditor() {
   const txt = await ipc.invoke('read-hosts');
   let m = '<div class="section-header">';
   m += '<h3>Editor de Hosts</h3>';
-  m += '<button class="win-btn" onclick="closeModal()">✕</button>';
+  m += '<button class="win-btn" data-action="closeModal">✕</button>';
   m += '</div>';
   m += '<textarea id="hostsArea" style="width:100%;height:260px;background:#0b0b12;color:#e2e8f0;border:1px solid var(--border-subtle);border-radius:8px;padding:10px;font-family:monospace;font-size:12px;"></textarea>';
   m += '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">';
-  m += '<button class="btn-glass" onclick="closeModal()">Cancelar</button>';
-  m += '<button class="btn-neon" onclick="saveHostsFile()">Salvar</button>';
+  m += '<button class="btn-glass" data-action="closeModal">Cancelar</button>';
+  m += '<button class="btn-neon" data-action="saveHostsFile">Salvar</button>';
   m += '</div>';
   openModal(m);
   const hostsArea = document.getElementById('hostsArea');
@@ -2566,11 +2643,11 @@ async function openEventViewer(logName = 'System') {
     rows += '<p>' + escapeBackupText(msg) + '</p>';
     rows += '</div></div>';
   }
-  const select = '<select class="select-dark" style="margin-right:8px;" onchange="openEventViewer(this.value)">' +
+  const select = '<select class="select-dark" style="margin-right:8px;" data-action="openEventViewer" data-action-event="change" data-arg0="__this_value__">' +
     allowedLogs.map(log => '<option value="' + log + '"' + (activeLog === log ? ' selected' : '') + '>' + log + '</option>').join('') +
     '</select>';
   const head = '<div class="section-header"><h3>Event Viewer</h3><div style="display:flex;align-items:center;">' + select +
-    '<button class="win-btn" onclick="closeModal()">✕</button></div></div>';
+    '<button class="win-btn" data-action="closeModal">✕</button></div></div>';
   openModal(head + '<div style="max-height:340px;overflow-y:auto;">' + (rows || '<p style="color:var(--text-muted);font-size:12px;">Nenhum evento recente encontrado.</p>') + '</div>');
 }
 
@@ -2581,11 +2658,11 @@ async function openDefragModal() {
     return '<div class="item-row">' +
       '<div class="item-info"><h4>' + escapeBackupText(d.DeviceID) + '</h4><p>' + (d.TotalGB == null || d.UsedGB == null ? 'Tamanho indisponível' : escapeBackupText(d.UsedGB) + ' / ' + escapeBackupText(d.TotalGB) + ' GB (' + escapeBackupText(d.Pct ?? '--') + '%)') + '</p></div>' +
       (validDrive
-        ? '<button class="btn-neon" onclick="runCmdToast(\'defrag ' + d.DeviceID.toUpperCase() + ' /O\', \'Otimizado!\')">Otimizar</button>'
+        ? '<button class="btn-neon" data-action="runCmdToast" data-arg0="defrag ' + d.DeviceID.toUpperCase() + ' /O" data-arg1="Otimizado!">Otimizar</button>'
         : '') +
     '</div>';
   }).join('');
-  openModal('<div class="section-header"><h3>Desfragmentar Disco</h3><button class="win-btn" onclick="closeModal()">✕</button></div>' + rows);
+  openModal('<div class="section-header"><h3>Desfragmentar Disco</h3><button class="win-btn" data-action="closeModal">✕</button></div>' + rows);
 }
 
 function reviewNetworkReset() {
@@ -2635,12 +2712,12 @@ function openCorrectionSettingsCenter() {
   ).join('');
   openModal(
     '<div class="section-header"><div><h3>Central de ajustes</h3><p style="font-size:12px;color:var(--text-muted)">Escolha uma área do FelipeFPS para abrir.</p></div>' +
-    '<button class="win-btn" onclick="closeModal()">✕</button></div>' +
-    '<select class="select-dark correction-settings-select" id="correctionSettingsArea" onchange="describeCorrectionSettingsArea(this.value)">' +
+    '<button class="win-btn" data-action="closeModal">✕</button></div>' +
+    '<select class="select-dark correction-settings-select" id="correctionSettingsArea" data-action="describeCorrectionSettingsArea" data-action-event="change" data-arg0="__this_value__">' +
     options + '</select>' +
     '<div class="glass-card correction-settings-description"><p id="correctionSettingsDescription">' +
     areas[0].description + '</p></div>' +
-    '<div style="display:flex;justify-content:flex-end;margin-top:12px;"><button class="btn-neon" onclick="openCorrectionSettingsArea()">Abrir</button></div>'
+    '<div style="display:flex;justify-content:flex-end;margin-top:12px;"><button class="btn-neon" data-action="openCorrectionSettingsArea">Abrir</button></div>'
   );
 }
 
@@ -2689,11 +2766,10 @@ function renderCorrecoesList(cat = 'Todas', search = '') {
     side.innerHTML = '<div class="correction-category-label">Categorias</div><nav class="correction-category-list">' +
       cats.map(item => {
         const count = item.value === 'Todas' ? db.length : db.filter(x => x.cat === item.value).length;
-        const value = JSON.stringify(item.value).replace(/"/g, '&quot;');
         return '<button type="button" class="correction-category-button ' +
           (cat === item.value ? 'active' : '') +
           '" aria-current="' + (cat === item.value ? 'true' : 'false') +
-          '" onclick="renderCorrecoesList(' + value + ', document.getElementById(\'corrSearchInput\').value)">' +
+          '" data-action="renderCorrecoesList" data-arg0="' + item.value.replace(/"/g, '&quot;') + '" data-arg1="@byIdValue:corrSearchInput">' +
           '<span class="correction-category-icon">' + iconSvg(item.icon) + '</span>' +
           '<span class="correction-category-name">' + item.label + '</span>' +
           '<span class="correction-category-count">' + count + '</span></button>';
@@ -2719,12 +2795,11 @@ function renderCorrecoesList(cat = 'Todas', search = '') {
       '<h3>' + x.title + '</h3><p class="correction-card-description">' + x.desc + '</p>' +
       '<div class="correction-card-meta"><span>' + x.cat + '</span><span>' + x.os + '</span></div>' +
       '<button type="button" class="details-toggle" aria-expanded="' + expanded +
-      '" aria-controls="' + detailsId + '" onclick="toggleCorrectionDetails(\'' + detailsId + '\', this)">' +
+      '" aria-controls="' + detailsId + '" data-action="toggleCorrectionDetails" data-arg0="' + detailsId + '" data-arg1="__this__">' +
       '<span>O que vai mudar</span><span class="correction-details-chevron">' + iconSvg('chevronDown') + '</span></button>' +
       '<div class="details-box correction-details-box' + (expanded ? ' open' : '') +
       '" id="' + detailsId + '">' + x.change + '</div></div>' +
-      '<button class="btn-glass correction-card-action" onclick="openCorrectionReview(' +
-      JSON.stringify(JSON.stringify(x)).replace(/"/g, '&quot;') + ')">Corrigir</button></article>';
+      '<button class="btn-glass correction-card-action" data-action="openCorrectionReview" data-arg0="' + JSON.stringify(x).replace(/"/g, '&quot;') + '">Corrigir</button></article>';
   }).join('');
 }
 
@@ -2744,12 +2819,12 @@ function openCorrectionReview(serialized) {
   }
   window._pendingCorrection = correction;
   openModal(
-    '<div class="section-header"><div><h3>' + escapeBackupText(correction.title) + '</h3><p style="font-size:12px;color:var(--text-muted)">Correção compatível com ' + escapeBackupText(correction.os) + '</p></div><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<div class="section-header"><div><h3>' + escapeBackupText(correction.title) + '</h3><p style="font-size:12px;color:var(--text-muted)">Correção compatível com ' + escapeBackupText(correction.os) + '</p></div><button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div class="glass-card" style="margin-bottom:10px;"><strong>Problema indicado:</strong><p style="font-size:12px;color:var(--text-muted);margin-top:5px;">' + escapeBackupText(correction.desc) + '</p></div>' +
     '<div class="item-row"><div class="item-info"><h4>O que será alterado</h4><p>' + escapeBackupText(correction.change) + '</p></div></div>' +
     '<div class="item-row"><div class="item-info"><h4>Categoria</h4><p>' + escapeBackupText(correction.cat) + ' • ' + escapeBackupText(correction.os) + '</p></div></div>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:12px 0;">Crie um ponto de restauração antes de executar correções sensíveis. O resultado será registrado no histórico.</p>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" onclick="closeModal()">Cancelar</button><button class="btn-neon" onclick="confirmCorrection()">Confirmar correção</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn-glass" data-action="closeModal">Cancelar</button><button class="btn-neon" data-action="confirmCorrection">Confirmar correção</button></div>'
   );
 }
 
@@ -2824,7 +2899,7 @@ async function loadTweakBackups() {
     const count = backup.tweaks && typeof backup.tweaks === 'object' ? Object.keys(backup.tweaks).length : 0;
     return '<div class="item-row">' +
       '<div class="item-info"><h4>Backup manual</h4><p>' + escapeBackupText(dateLabel) + ' • ' + count + ' estados registrados</p></div>' +
-      '<div class="backup-actions"><button class="btn-glass" onclick="openTweakBackupRestore(\'' + escapeBackupText(backup.id) + '\')">Escolher ajustes</button><button class="btn-neon" onclick="openTweakBackupRestore(\'' + escapeBackupText(backup.id) + '\')">Restaurar</button></div>' +
+      '<div class="backup-actions"><button class="btn-glass" data-action="openTweakBackupRestore" data-arg0="' + escapeBackupText(backup.id) + '">Escolher ajustes</button><button class="btn-neon" data-action="openTweakBackupRestore" data-arg0="' + escapeBackupText(backup.id) + '">Restaurar</button></div>' +
     '</div>';
   }).join('');
 }
@@ -2886,9 +2961,9 @@ function showTweakBackupRestoreDialog(backup, selectedTweaks, title) {
       '</p></span><input type="checkbox" value="' + escapeBackupText(tweak.id) + '" checked></label>'
   ).join('');
   openModal(
-    '<div class="section-header"><div><h3>' + escapeBackupText(title) + '</h3><p style="font-size:12px;color:var(--text-muted)">A restauração executa os comandos correspondentes do catálogo no Windows.</p></div><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<div class="section-header"><div><h3>' + escapeBackupText(title) + '</h3><p style="font-size:12px;color:var(--text-muted)">A restauração executa os comandos correspondentes do catálogo no Windows.</p></div><button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<div class="backup-restore-list">' + rows + '</div>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" onclick="closeModal()">Cancelar</button><button class="btn-neon" onclick="confirmTweakBackupRestore()">Restaurar selecionados</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" data-action="closeModal">Cancelar</button><button class="btn-neon" data-action="confirmTweakBackupRestore">Restaurar selecionados</button></div>'
   );
 }
 
@@ -2905,9 +2980,9 @@ async function compareAndRevertLatestBackup() {
   );
   if (!differences.length) {
     openModal(
-      '<div class="section-header"><h3>Comparar e reverter</h3><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+      '<div class="section-header"><h3>Comparar e reverter</h3><button class="win-btn" data-action="closeModal">✕</button></div>' +
       '<p class="bench-note">Os estados atuais do catálogo já correspondem ao último backup manual.</p>' +
-      '<div style="display:flex;justify-content:flex-end;margin-top:14px;"><button class="btn-glass" onclick="closeModal()">Fechar</button></div>'
+      '<div style="display:flex;justify-content:flex-end;margin-top:14px;"><button class="btn-glass" data-action="closeModal">Fechar</button></div>'
     );
     return;
   }
@@ -2916,9 +2991,9 @@ async function compareAndRevertLatestBackup() {
 
 function confirmClearTweakBackups() {
   openModal(
-    '<div class="section-header"><h3>Limpar backups manuais?</h3><button class="win-btn" onclick="closeModal()">✕</button></div>' +
+    '<div class="section-header"><h3>Limpar backups manuais?</h3><button class="win-btn" data-action="closeModal">✕</button></div>' +
     '<p class="bench-note">Esta ação apaga a lista de backups manuais. O snapshot inicial do FelipeFPS será preservado.</p>' +
-    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" onclick="closeModal()">Cancelar</button><button class="btn-neon" onclick="clearTweakBackups()">Limpar lista</button></div>'
+    '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;"><button class="btn-glass" data-action="closeModal">Cancelar</button><button class="btn-neon" data-action="clearTweakBackups">Limpar lista</button></div>'
   );
 }
 
@@ -3091,25 +3166,25 @@ function renderToolsFiltered(cat = 'Todas') {
   const g = document.getElementById('toolsGrid');
   if (!g) return;
   const all = [
-    { cat: 'Reparo', title: 'Ponto de Restauração', desc: 'Cria um ponto do Windows antes de alterações importantes.', action: 'createRestorePoint()' },
-    { cat: 'Reparo', title: 'Verificar Arquivos (SFC)', desc: 'Verifica e repara arquivos protegidos do Windows.', action: 'runCmdToast(\'sfc /scannow\', \'SFC iniciado!\')' },
-    { cat: 'Reparo', title: 'Reparar Imagem (DISM)', desc: 'Verifica e repara a imagem local do Windows.', action: 'runCmdToast(\'DISM /Online /Cleanup-Image /RestoreHealth\', \'DISM iniciado!\')' },
-    { cat: 'Rede', title: 'Limpar Cache DNS', desc: 'Limpa o cache local de resolução de nomes.', action: 'runCmdToast(\'ipconfig /flushdns\', \'Cache DNS limpo!\')' },
-    { cat: 'Rede', title: 'Resetar Rede', desc: 'Redefine Winsock e TCP/IP; pode ser necessário reiniciar o PC.', action: 'reviewNetworkReset()' },
-    { cat: 'Rede', title: 'Editor de Hosts', desc: 'Visualiza e edita o arquivo hosts do Windows.', action: 'openHostsEditor()' },
-    { cat: 'Limpeza', title: 'Limpar Prefetch', desc: 'Remove os arquivos de pré-carregamento do Windows.', action: 'cleanAllItems(\'sistema\')' },
-    { cat: 'Limpeza', title: 'Limpar Arquivos Temporários', desc: 'Revisa temporários do Windows e do usuário antes de limpar.', action: 'cleanAllItems(\'temporarios\')' },
-    { cat: 'Limpeza', title: 'Limpar Spooler de Impressão', desc: 'Remove trabalhos pendentes da fila e reinicia o serviço de impressão.', action: 'reviewPrintSpoolerCleanup()' },
-    { cat: 'Diagnóstico', title: 'Gerenciador de Tarefas', desc: 'Abre o Gerenciador de Tarefas do Windows.', action: 'openTaskManager()' },
-    { cat: 'Diagnóstico', title: 'Event Viewer', desc: 'Consulta eventos recentes do sistema ou de aplicativos.', action: 'openEventViewer(\'System\')' },
-    { cat: 'Utilitários', title: 'Central de ajustes', desc: 'Acesse rapidamente as áreas principais do FelipeFPS.', action: 'openCorrectionSettingsCenter()' },
-    { cat: 'Utilitários', title: 'Desfragmentar Disco', desc: 'O Windows identifica a otimização adequada para cada unidade.', action: 'openDefragModal()' },
-    { cat: 'Utilitários', title: 'Configurações de Energia', desc: 'Consulte e altere os planos de energia disponíveis.', action: 'goPage(\'otimizacao\', \'energia\')' }
+    { cat: 'Reparo', title: 'Ponto de Restauração', desc: 'Cria um ponto do Windows antes de alterações importantes.', action: 'createRestorePoint' },
+    { cat: 'Reparo', title: 'Verificar Arquivos (SFC)', desc: 'Verifica e repara arquivos protegidos do Windows.', action: 'runCmdToast', args: ['sfc /scannow', 'SFC iniciado!'] },
+    { cat: 'Reparo', title: 'Reparar Imagem (DISM)', desc: 'Verifica e repara a imagem local do Windows.', action: 'runCmdToast', args: ['DISM /Online /Cleanup-Image /RestoreHealth', 'DISM iniciado!'] },
+    { cat: 'Rede', title: 'Limpar Cache DNS', desc: 'Limpa o cache local de resolução de nomes.', action: 'runCmdToast', args: ['ipconfig /flushdns', 'Cache DNS limpo!'] },
+    { cat: 'Rede', title: 'Resetar Rede', desc: 'Redefine Winsock e TCP/IP; pode ser necessário reiniciar o PC.', action: 'reviewNetworkReset' },
+    { cat: 'Rede', title: 'Editor de Hosts', desc: 'Visualiza e edita o arquivo hosts do Windows.', action: 'openHostsEditor' },
+    { cat: 'Limpeza', title: 'Limpar Prefetch', desc: 'Remove os arquivos de pré-carregamento do Windows.', action: 'cleanAllItems', args: ['sistema'] },
+    { cat: 'Limpeza', title: 'Limpar Arquivos Temporários', desc: 'Revisa temporários do Windows e do usuário antes de limpar.', action: 'cleanAllItems', args: ['temporarios'] },
+    { cat: 'Limpeza', title: 'Limpar Spooler de Impressão', desc: 'Remove trabalhos pendentes da fila e reinicia o serviço de impressão.', action: 'reviewPrintSpoolerCleanup' },
+    { cat: 'Diagnóstico', title: 'Gerenciador de Tarefas', desc: 'Abre o Gerenciador de Tarefas do Windows.', action: 'openTaskManager' },
+    { cat: 'Diagnóstico', title: 'Event Viewer', desc: 'Consulta eventos recentes do sistema ou de aplicativos.', action: 'openEventViewer', args: ['System'] },
+    { cat: 'Utilitários', title: 'Central de ajustes', desc: 'Acesse rapidamente as áreas principais do FelipeFPS.', action: 'openCorrectionSettingsCenter' },
+    { cat: 'Utilitários', title: 'Desfragmentar Disco', desc: 'O Windows identifica a otimização adequada para cada unidade.', action: 'openDefragModal' },
+    { cat: 'Utilitários', title: 'Configurações de Energia', desc: 'Consulte e altere os planos de energia disponíveis.', action: 'goPage', args: ['otimizacao', 'energia'] }
   ];
   const filtered = cat === 'Todas' ? all : all.filter(x => x.cat === cat);
   const categories = ['Reparo', 'Rede', 'Limpeza', 'Diagnóstico', 'Utilitários'];
   let html = '<div class="correction-tool-filter"><label for="correctionToolCategory">Categoria</label>' +
-    '<select class="select-dark" id="correctionToolCategory" onchange="renderToolsFiltered(this.value)">' +
+    '<select class="select-dark" id="correctionToolCategory" data-action="renderToolsFiltered" data-action-event="change" data-arg0="__this_value__">' +
     '<option value="Todas"' + (cat === 'Todas' ? ' selected' : '') + '>Visão geral</option>' +
     categories.map(category => '<option value="' + category + '"' + (cat === category ? ' selected' : '') + '>' + category + '</option>').join('') +
     '</select></div>';
@@ -3119,7 +3194,7 @@ function renderToolsFiltered(cat = 'Todas') {
     const items = filtered.filter(item => item.cat === category);
     html += '<section class="glass-card correction-tool-group"><div class="correction-tool-heading"><h3>' +
       category + '</h3><span>' + items.length + ' ferramentas</span></div>' +
-      items.map(item => '<div class="item-row clickable" onclick="' + item.action + '">' +
+      items.map(item => '<div class="item-row clickable" data-action="' + item.action + '"' + (item.args || []).map((arg, argIndex) => ' data-arg' + argIndex + '="' + String(arg).replace(/"/g, '&quot;') + '"').join('') + '">' +
         '<div class="item-info"><h4>' + item.title + '</h4><p>' + item.desc + '</p></div><span>›</span></div>').join('') +
       '</section>';
   }

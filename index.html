@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self';" />
   <title>FelipeFPS</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -27,7 +27,7 @@
       </nav>
 
       <div class="win-controls">
-        <button class="win-btn settings-btn" id="btnSettings" title="Configurações" onclick="goPage('config')"><span data-icon="settings"></span></button>
+        <button class="win-btn settings-btn" id="btnSettings" title="Configurações" data-action="goPage" data-arg0="config"><span data-icon="settings"></span></button>
         <button class="win-btn" id="btnMin">—</button>
         <button class="win-btn" id="btnMax">▢</button>
         <button class="win-btn close" id="btnClose">✕</button>

@@ -17,9 +17,9 @@ window.TelaInicio = `
         <div class="hw-line" id="homeHwSpecs">Lendo informações de hardware...</div>
 
         <div class="action-row">
-          <button class="btn-neon" onclick="goPage('otimizacao', 'oneclick')">${iconSvg('bolt')} Otimização 1 CLICK</button>
-          <button class="btn-glass" onclick="goPage('otimizacao', 'ajustes')">Explorar ajustes</button>
-          <button class="btn-glass" onclick="goPage('analise', 'bench')">Benchmark</button>
+          <button class="btn-neon" data-action="goPage" data-arg0="otimizacao" data-arg1="oneclick">${iconSvg('bolt')} Otimização 1 CLICK</button>
+          <button class="btn-glass" data-action="goPage" data-arg0="otimizacao" data-arg1="ajustes">Explorar ajustes</button>
+          <button class="btn-glass" data-action="goPage" data-arg0="analise" data-arg1="bench">Benchmark</button>
         </div>
 
         <div class="home-summary-strip">
@@ -31,7 +31,7 @@ window.TelaInicio = `
 
         <div class="section-header">
           <span>Uso do sistema</span>
-          <span class="link-neon" onclick="goPage('analise', 'monitor')">Abrir monitor ›</span>
+          <span class="link-neon" data-action="goPage" data-arg0="analise" data-arg1="monitor">Abrir monitor ›</span>
         </div>
 
         <div class="home-usage-card">
@@ -51,9 +51,9 @@ window.TelaInicio = `
 
         <div class="section-header home-quick-title"><span>Acesso rápido</span></div>
         <div class="cards-3">
-          <div class="glass-card clickable home-quick-card" onclick="goPage('otimizacao', 'limpeza')"><span>${iconSvg('clean')}</span><strong>Limpeza</strong><i>›</i></div>
-          <div class="glass-card clickable home-quick-card" onclick="goPage('otimizacao', 'inicializacao')"><span>${iconSvg('rocket')}</span><strong>Inicialização</strong><i>›</i></div>
-          <div class="glass-card clickable home-quick-card" onclick="goPage('correcoes')"><span>${iconSvg('tools')}</span><strong>Ferramentas</strong><i>›</i></div>
+          <div class="glass-card clickable home-quick-card" data-action="goPage" data-arg0="otimizacao" data-arg1="limpeza"><span>${iconSvg('clean')}</span><strong>Limpeza</strong><i>›</i></div>
+          <div class="glass-card clickable home-quick-card" data-action="goPage" data-arg0="otimizacao" data-arg1="inicializacao"><span>${iconSvg('rocket')}</span><strong>Inicialização</strong><i>›</i></div>
+          <div class="glass-card clickable home-quick-card" data-action="goPage" data-arg0="correcoes"><span>${iconSvg('tools')}</span><strong>Ferramentas</strong><i>›</i></div>
         </div>
       </div>
     </div>

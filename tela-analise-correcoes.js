@@ -1,8 +1,8 @@
 window.TelaAnalise = `
   <section id="page-analise" class="page">
     <div class="toolbar" style="margin-top:0;">
-      <button class="pill active" id="pillMonitor" onclick="switchAnaliseTab('monitor')">${iconSvg('chart')} Monitor do sistema</button>
-      <button class="pill" id="pillBench" onclick="switchAnaliseTab('bench')">${iconSvg('trophy')} Benchmark</button>
+      <button class="pill active" id="pillMonitor" data-action="switchAnaliseTab" data-arg0="monitor">${iconSvg('chart')} Monitor do sistema</button>
+      <button class="pill" id="pillBench" data-action="switchAnaliseTab" data-arg0="bench">${iconSvg('trophy')} Benchmark</button>
     </div>
 
     <div id="viewMonitor">
@@ -22,9 +22,9 @@ window.TelaAnalise = `
           <div class="section-header">
             <span>Desempenho em tempo real</span>
             <div style="display:flex;gap:6px;">
-              <button class="pill active" id="chartTabCpu" onclick="setMonitorChartMode('cpu')">Processador</button>
-              <button class="pill" id="chartTabRam" onclick="setMonitorChartMode('ram')">RAM</button>
-              <button class="pill" id="chartTabGpu" onclick="setMonitorChartMode('gpu')">GPU</button>
+              <button class="pill active" id="chartTabCpu" data-action="setMonitorChartMode" data-arg0="cpu">Processador</button>
+              <button class="pill" id="chartTabRam" data-action="setMonitorChartMode" data-arg0="ram">RAM</button>
+              <button class="pill" id="chartTabGpu" data-action="setMonitorChartMode" data-arg0="gpu">GPU</button>
             </div>
           </div>
           <canvas id="rtChart" width="620" height="250" style="width:100%;height:250px;"></canvas>
@@ -33,7 +33,7 @@ window.TelaAnalise = `
         <div class="glass-card">
           <div class="section-header">
             <span>Atividade do sistema</span>
-            <select class="select-dark" id="monProcModeSelect" style="padding:4px 8px;font-size:11.5px;" onchange="setMonitorProcessMode(this.value)">
+            <select class="select-dark" id="monProcModeSelect" style="padding:4px 8px;font-size:11.5px;" data-action="setMonitorProcessMode" data-action-event="change" data-arg0="__this_value__">
               <option value="proc">Por processo</option>
               <option value="app">Por aplicativo</option>
             </select>
@@ -42,11 +42,11 @@ window.TelaAnalise = `
         </div>
       </div>
 
-      <details class="glass-card monitor-inventory" ontoggle="if (this.open) refreshSystemDiagnostics()">
+      <details class="glass-card monitor-inventory" data-action="refreshDiagnosticsIfOpen" data-action-event="toggle" data-arg0="__this__">
         <summary>Inventário e diagnóstico do hardware</summary>
         <div class="section-header">
           <p class="bench-note">Leitura local do hardware, discos e eventos do Windows.</p>
-          <button class="btn-glass" onclick="refreshSystemDiagnostics()">Atualizar diagnóstico</button>
+          <button class="btn-glass" data-action="refreshSystemDiagnostics">Atualizar diagnóstico</button>
         </div>
         <div class="cards-4" id="diagnosticHardwareCards">
           <div class="glass-card"><div class="card-label">Processador</div><div class="card-val" id="diagCpu">Lendo...</div><div class="card-sub" id="diagCpuSub">Núcleos e clock</div></div>
@@ -66,7 +66,7 @@ window.TelaAnalise = `
             <h2 id="benchStage" style="margin-top:4px;font-size:22px;">Benchmark</h2>
             <div id="benchPctLabel" style="font-size:12px;color:#6ee7b7;margin-top:2px;">3 rodadas • CPU, GPU WebGL e memória • medições locais</div>
           </div>
-          <button class="btn-neon" id="btnStartBench" onclick="startBenchmark()">${iconSvg('play')} Iniciar teste</button>
+          <button class="btn-neon" id="btnStartBench" data-action="startBenchmark">${iconSvg('play')} Iniciar teste</button>
         </div>
         <div class="progress-track"><div class="progress-fill" id="benchBar"></div></div>
       </div>
@@ -74,9 +74,9 @@ window.TelaAnalise = `
       <div class="glass-card bench-compare-toolbar" style="margin-bottom:14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
         <div style="display:flex;align-items:center;gap:8px;">
           <span style="font-size:12px;color:var(--text-muted);">Resultado:</span>
-          <select class="select-dark" id="benchHistA" onchange="compareBenchmarks()"></select>
+          <select class="select-dark" id="benchHistA" data-action="compareBenchmarks" data-action-event="change"></select>
           <span style="font-size:12px;color:var(--text-muted);">Comparar com:</span>
-          <select class="select-dark" id="benchHistB" onchange="compareBenchmarks()"></select>
+          <select class="select-dark" id="benchHistB" data-action="compareBenchmarks" data-action-event="change"></select>
         </div>
         <div id="benchCompareStatus" style="font-size:12px;color:var(--gamer-glow);font-weight:700;">Selecione testes salvos</div>
       </div>
@@ -199,9 +199,9 @@ window.CorrecoesDB = [
 window.TelaCorrecoes = `
   <section id="page-correcoes" class="page">
     <div class="toolbar" style="margin-top:0;">
-      <button class="pill active" id="pillListaCorr" onclick="switchCorrecoesTab('lista')">${iconSvg('list')} Catálogo</button>
-      <button class="pill" id="pillFerramentas" onclick="switchCorrecoesTab('ferramentas')">${iconSvg('toolbox')} Ferramentas</button>
-      <button class="pill" id="pillBackup" onclick="switchCorrecoesTab('backup')">${iconSvg('rotate')} Backup/Reversão</button>
+      <button class="pill active" id="pillListaCorr" data-action="switchCorrecoesTab" data-arg0="lista">${iconSvg('list')} Catálogo</button>
+      <button class="pill" id="pillFerramentas" data-action="switchCorrecoesTab" data-arg0="ferramentas">${iconSvg('toolbox')} Ferramentas</button>
+      <button class="pill" id="pillBackup" data-action="switchCorrecoesTab" data-arg0="backup">${iconSvg('rotate')} Backup/Reversão</button>
     </div>
 
     <div id="viewListaCorr" class="correction-catalog-layout">
@@ -209,7 +209,7 @@ window.TelaCorrecoes = `
       <div class="correction-catalog-content">
         <div class="section-header correction-catalog-header">
           <div class="correction-catalog-heading"><h2 id="corrTitle">Correções</h2><p id="corrSub">56 de 56 correções</p></div>
-          <input class="search-input correction-catalog-search" id="corrSearchInput" placeholder="Pesquisar correções..." oninput="renderCorrecoesList(window._currCorrCat || 'Todas', this.value)" />
+          <input class="search-input correction-catalog-search" id="corrSearchInput" placeholder="Pesquisar correções..." data-action="renderCorrecoesList" data-action-event="input" data-arg0="@winOr:_currCorrCat:Todas" data-arg1="__this_value__" />
         </div>
         <div id="corrItemsList" class="correction-items-list"></div>
       </div>
@@ -229,13 +229,13 @@ window.TelaCorrecoes = `
           <h2>Backup/Reversão</h2>
           <p style="font-size:12px;color:var(--text-muted)">Restaure os estados do catálogo ou use pontos de restauração do Windows.</p>
         </div>
-        <button class="btn-glass" onclick="loadTweakBackups();loadRestorePoints();">Atualizar</button>
+        <button class="btn-glass" data-action="refreshBackupsAndRestorePoints">Atualizar</button>
       </div>
       <div class="backup-section-heading">
         <h3>Backups do FelipeFPS</h3>
         <div class="backup-actions">
-          <button class="btn-glass" id="clearTweakBackupsButton" onclick="confirmClearTweakBackups()">Limpar lista</button>
-          <button class="btn-neon" onclick="createTweakBackup()">Criar backup</button>
+          <button class="btn-glass" id="clearTweakBackupsButton" data-action="confirmClearTweakBackups">Limpar lista</button>
+          <button class="btn-neon" data-action="createTweakBackup">Criar backup</button>
         </div>
       </div>
       <div class="cards-2 backup-summary">
@@ -244,26 +244,26 @@ window.TelaCorrecoes = `
           <p class="card-sub">Snapshot inicial das preferências do catálogo neste PC.</p>
           <div class="backup-snapshot-meta"><strong id="initialTweakBackupDate">Preparando...</strong><span id="initialTweakBackupCount">-- estados</span></div>
           <div class="backup-actions">
-            <button class="btn-neon" onclick="openInitialTweakBackupRestore()">Restaurar ajustes</button>
-            <button class="btn-glass" onclick="openInitialTweakBackupRestore()">Escolher ajustes</button>
+            <button class="btn-neon" data-action="openInitialTweakBackupRestore">Restaurar ajustes</button>
+            <button class="btn-glass" data-action="openInitialTweakBackupRestore">Escolher ajustes</button>
           </div>
         </div>
         <div class="glass-card backup-snapshot-card">
           <h3>Último backup manual</h3>
           <p class="card-sub">Crie uma cópia antes de alterar os estados do catálogo.</p>
           <div class="backup-snapshot-meta"><strong id="latestTweakBackup">Nenhuma cópia salva</strong><span id="latestTweakBackupCount">Ainda sem dados para comparar.</span></div>
-          <button class="btn-glass" id="compareTweakBackupButton" onclick="compareAndRevertLatestBackup()" disabled>Comparar e reverter</button>
+          <button class="btn-glass" id="compareTweakBackupButton" data-action="compareAndRevertLatestBackup" disabled>Comparar e reverter</button>
         </div>
       </div>
       <p class="bench-note backup-disclaimer">Os backups do FelipeFPS guardam estados do catálogo em um arquivo local e não são criptografados. Eles não representam o Registro real nem substituem um ponto de restauração do Windows.</p>
       <div class="glass-card windows-restore-card">
         <div class="section-header">
           <div><h3>Restauração do Windows</h3><p class="card-sub">Selecione um ponto anterior ao problema para recuperar o sistema.</p></div>
-          <div class="backup-actions"><button class="btn-glass" onclick="loadRestorePoints()">Atualizar</button><button class="btn-glass" onclick="openSystemProtection()">Proteção do Sistema</button><button class="btn-neon" onclick="createRestorePoint()">Criar ponto</button></div>
+          <div class="backup-actions"><button class="btn-glass" data-action="loadRestorePoints">Atualizar</button><button class="btn-glass" data-action="openSystemProtection">Proteção do Sistema</button><button class="btn-neon" data-action="createRestorePoint">Criar ponto</button></div>
         </div>
         <div class="windows-restore-controls">
           <select class="select-dark" id="restorePointSelect" aria-label="Ponto de restauração do Windows"><option value="">Carregando pontos...</option></select>
-          <button class="btn-glass" id="restoreWindowsButton" onclick="restoreSelectedWindowsPoint()" disabled>Restaurar Windows</button>
+          <button class="btn-glass" id="restoreWindowsButton" data-action="restoreSelectedWindowsPoint" disabled>Restaurar Windows</button>
         </div>
         <p id="restorePointsStatus" class="bench-note">Os pontos disponíveis dependem da Proteção do Sistema do Windows. Para gerenciar ou excluir pontos, abra a ferramenta do próprio Windows.</p>
       </div>
@@ -272,7 +272,7 @@ window.TelaCorrecoes = `
         <div id="tweakBackupList"><p style="color:var(--text-muted);font-size:12px;">Carregando backups...</p></div>
       </div>
       <div class="glass-card" style="margin-top:14px;">
-        <div class="section-header"><span>Histórico de correções</span><button class="btn-glass" onclick="loadCorrectionHistory()">Atualizar</button></div>
+        <div class="section-header"><span>Histórico de correções</span><button class="btn-glass" data-action="loadCorrectionHistory">Atualizar</button></div>
         <div id="correctionHistoryList"><p style="color:var(--text-muted);font-size:12px;">Nenhuma correção registrada.</p></div>
       </div>
     </div>
@@ -294,7 +294,7 @@ window.TelaConfig = `
           </div>
           <div class="item-row">
             <div class="item-info"><h4>Efeito translúcido (Acrylic)</h4><p>Suavidade da janela transparente</p></div>
-            <select class="select-dark" onchange="setGlassOpacity(this.value)">
+            <select class="select-dark" data-action="setGlassOpacity" data-action-event="change" data-arg0="__this_value__">
               <option value="0.84">Normal (padrão)</option>
               <option value="0.60">Máximo (mais transparente)</option>
               <option value="0.94">Mínimo (mais escuro)</option>
@@ -302,11 +302,11 @@ window.TelaConfig = `
           </div>
           <div class="item-row">
             <div class="item-info"><h4>Densidade compacta</h4><p>Reduz o espaçamento entre listas e cartões</p></div>
-            <label class="switch"><input type="checkbox" onchange="setCompactMode(this.checked)"><span class="slider"></span></label>
+            <label class="switch"><input type="checkbox" data-action="setCompactMode" data-action-event="change" data-arg0="__this_checked__"><span class="slider"></span></label>
           </div>
           <div class="item-row">
             <div class="item-info"><h4>Posição da navegação</h4><p>Alternar entre barra superior e lateral esquerda</p></div>
-            <select class="select-dark" onchange="setNavPosition(this.value)">
+            <select class="select-dark" data-action="setNavPosition" data-action-event="change" data-arg0="__this_value__">
               <option value="top">Superior</option>
               <option value="left">Lateral esquerda</option>
             </select>
@@ -333,17 +333,17 @@ window.TelaConfig = `
         <div class="glass-card" style="margin-top:14px;">
           <h3 style="font-size:14px;margin-bottom:12px;">Histórico de operações</h3>
           <div id="operationHistoryList" style="max-height:220px;overflow-y:auto;"></div>
-          <button class="btn-glass" style="margin-top:10px;" onclick="clearOperationHistory()">Limpar histórico</button>
+          <button class="btn-glass" style="margin-top:10px;" data-action="clearOperationHistory">Limpar histórico</button>
         </div>
 
         <div class="glass-card">
           <h3 style="font-size:14px;margin-bottom:12px;">Ferramentas</h3>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button class="btn-glass" onclick="exportAppPreferences()">Exportar preferências</button>
-            <button class="btn-glass" onclick="importAppPreferences()">Importar preferências</button>
-            <button class="btn-glass" onclick="openAppStateFolder()">Abrir pasta do app</button>
-            <button class="btn-glass" onclick="openResetPreferencesReview()">Restaurar padrões</button>
-            <button class="btn-glass" onclick="cleanAllItems('todas')">Limpar cache</button>
+            <button class="btn-glass" data-action="exportAppPreferences">Exportar preferências</button>
+            <button class="btn-glass" data-action="importAppPreferences">Importar preferências</button>
+            <button class="btn-glass" data-action="openAppStateFolder">Abrir pasta do app</button>
+            <button class="btn-glass" data-action="openResetPreferencesReview">Restaurar padrões</button>
+            <button class="btn-glass" data-action="cleanAllItems" data-arg0="todas">Limpar cache</button>
           </div>
         </div>
       </div>

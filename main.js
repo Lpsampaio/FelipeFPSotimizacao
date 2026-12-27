@@ -6,8 +6,9 @@ const fs = require('fs');
 const net = require('net');
 const dns = require('dns');
 const crypto = require('crypto');
-const vm = require('vm');
 const { average, scoreFromDuration, variationPercent, benchmarkPhaseProgress } = require('./benchmark-utils');
+const { TweaksDB } = require('./tweaks-db');
+const { CorrecoesDB } = require('./correcoes-db');
 
 let mainWindow;
 
@@ -509,20 +510,11 @@ function getAllowedCatalogCommands() {
     'net stop spooler && del /q /f "%systemroot%\\System32\\spool\\PRINTERS\\*.*" && net start spooler',
     'powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61'
   ]);
-  const ctx = vm.createContext({ window: {}, iconSvg: () => '' });
-  for (const file of ['tela-otimizacao.js', 'tela-analise-correcoes.js']) {
-    try {
-      const fullPath = path.join(__dirname, file);
-      if (fs.existsSync(fullPath)) {
-        vm.runInContext(fs.readFileSync(fullPath, 'utf8'), ctx);
-      }
-    } catch {}
-  }
-  for (const tw of (ctx.window.TweaksDB || [])) {
+  for (const tw of TweaksDB) {
     if (tw.onCmd) commands.add(String(tw.onCmd).trim());
     if (tw.offCmd) commands.add(String(tw.offCmd).trim());
   }
-  for (const corr of (ctx.window.CorrecoesDB || [])) {
+  for (const corr of CorrecoesDB) {
     if (corr.cmd) commands.add(String(corr.cmd).trim());
   }
   cachedCatalogCommands = commands;

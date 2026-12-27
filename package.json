@@ -5,7 +5,7 @@
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win portable",
-    "check": "node --check app.js && node --check main.js && node --check preload.js && node --check state-manager.js && node --check icons.js && node --check benchmark-utils.js && node --check test-safety-audit.js && node --check eslint.config.js && node --check tela-inicio.js && node --check tela-otimizacao.js && node --check tela-sistema.js && node --check tela-jogos-rede.js && node --check tela-analise-correcoes.js",
+    "check": "node --check app.js && node --check main.js && node --check preload.js && node --check state-manager.js && node --check icons.js && node --check benchmark-utils.js && node --check tweaks-db.js && node --check correcoes-db.js && node --check test-safety-audit.js && node --check eslint.config.js && node --check tela-inicio.js && node --check tela-otimizacao.js && node --check tela-sistema.js && node --check tela-jogos-rede.js && node --check tela-analise-correcoes.js",
     "lint": "eslint .",
     "check:json": "node -e \"JSON.parse(require('fs').readFileSync('package.json','utf8')); console.log('package.json válido')\"",
     "test:safety": "node test-safety-audit.js",
@@ -19,6 +19,7 @@
     "files": [
       "app.js",
       "benchmark-utils.js",
+      "correcoes-db.js",
       "icon.ico",
       "icons.js",
       "index.html",
@@ -26,6 +27,7 @@
       "preload.js",
       "state-manager.js",
       "style.css",
+      "tweaks-db.js",
       "tela-*.js"
     ],
     "win": {

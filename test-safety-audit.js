@@ -2,10 +2,10 @@ const fs = require('fs');
 const vm = require('vm');
 const { average, scoreFromDuration, variationPercent, benchmarkPhaseProgress } = require('./benchmark-utils');
 
-const files = ['app.js', 'main.js', 'benchmark-utils.js', 'icons.js', 'tela-analise-correcoes.js', 'tela-jogos-rede.js', 'tela-otimizacao.js'];
+const files = ['app.js', 'main.js', 'benchmark-utils.js', 'icons.js', 'tela-analise-correcoes.js', 'tela-jogos-rede.js', 'tela-otimizacao.js', 'correcoes-db.js', 'tweaks-db.js'];
 const uiFiles = [
   'app.js', 'icons.js', 'index.html', 'tela-inicio.js', 'tela-otimizacao.js',
-  'tela-sistema.js', 'tela-jogos-rede.js', 'tela-analise-correcoes.js'
+  'tela-sistema.js', 'tela-jogos-rede.js', 'tela-analise-correcoes.js', 'correcoes-db.js', 'tweaks-db.js'
 ];
 const sensitivePatterns = [
   /net stop\s+\w+/i,
@@ -187,9 +187,7 @@ const checks = {
     app.includes('input[data-action="setCompactMode"]') &&
     !app.includes('onchange*="compact-mode"'),
   tweaksCatalogIntegrity: (() => {
-    const tweakCtx = vm.createContext({ window: {}, iconSvg: () => '' });
-    vm.runInContext(fs.readFileSync('tela-otimizacao.js', 'utf8'), tweakCtx);
-    const db = tweakCtx.window.TweaksDB || [];
+    const db = require('./tweaks-db').TweaksDB || [];
     const ids = new Set(db.map(t => t.id));
     const onCmds = new Set(db.map(t => t.onCmd.trim()));
     return db.length > 0 &&
@@ -214,7 +212,14 @@ const checks = {
   preloadPackaged: packageJson.build.files.includes('preload.js'),
   cspWithoutInlineScripts: index.includes("script-src 'self';") &&
     !index.includes("script-src 'self' 'unsafe-inline'") &&
-    uiFiles.every(file => !/\son\w+\s*=\s*"/.test(fs.readFileSync(file, 'utf8')))
+    uiFiles.every(file => !/\son\w+\s*=\s*"/.test(fs.readFileSync(file, 'utf8'))),
+  catalogDataModules: main.includes("require('./tweaks-db')") &&
+    main.includes("require('./correcoes-db')") &&
+    !main.includes("require('vm')") &&
+    packageJson.build.files.includes('tweaks-db.js') &&
+    packageJson.build.files.includes('correcoes-db.js') &&
+    !fs.readFileSync('tela-otimizacao.js', 'utf8').includes('window.TweaksDB') &&
+    !fs.readFileSync('tela-analise-correcoes.js', 'utf8').includes('window.CorrecoesDB')
 };
 
 console.log(JSON.stringify(checks, null, 2));

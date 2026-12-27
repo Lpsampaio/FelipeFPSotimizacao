@@ -165,6 +165,16 @@ module.exports = [
     }
   },
   {
+    // Módulos de dados em modo duplo (script no browser + CommonJS no Node)
+    files: ['tweaks-db.js', 'correcoes-db.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'script',
+      globals: { window: 'readonly', module: 'readonly', exports: 'readonly' }
+    },
+    rules: correctnessRules
+  },
+  {
     // state-manager.js chama helpers declarados no app.js (mesmo mundo global)
     files: ['state-manager.js'],
     languageOptions: {
